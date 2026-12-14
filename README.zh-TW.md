@@ -24,7 +24,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 
 ## 功能
 
-- **Gin Routes 工具視窗**（右側）：列出 Method、Path、Handler、位置。
+- **Gin Routes 工具視窗**（下方，圖示在左下角）：列出 Method、Path、Handler、位置。
   - 可以過濾、排序。
   - 雙擊跳到註冊處。
   - 右鍵可「Go to Handler」或「Copy Path」。

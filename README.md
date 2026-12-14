@@ -26,7 +26,7 @@ struct fields, interface methods and closures.
 
 ## Features
 
-- **Gin Routes tool window** (right side): method, path, handler and location.
+- **Gin Routes tool window** (bottom; its icon is in the lower-left toolbar): method, path, handler and location.
   - Filter and sort the list.
   - Double-click a route to jump to its registration.
   - Right-click for *Go to Handler* and *Copy Path*.

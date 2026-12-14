@@ -27,7 +27,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="GinRoutes"
-                    anchor="right"
+                    anchor="bottom"
                     icon="/icons/ginToolWindow.svg"
                     factoryClass="com.ghostbb.ginrouteresolver.ui.GinRoutesToolWindowFactory"/>
 
