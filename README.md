@@ -156,13 +156,21 @@ GitHub Actions (`.github/workflows/`):
 | Workflow | When | What |
 |---|---|---|
 | `build.yml` | Push to `main`, pull requests | Builds the ZIP, runs all tests including the performance series, verifies against GoLand and IntelliJ IDEA Ultimate |
-| `release.yml` | Push of a `v*` tag | Checks the tag matches `version`, tests and verifies, publishes to JetBrains Marketplace, creates a GitHub Release |
+| `release.yml` | Push of a `v*` tag | Takes the version from the tag, updates `CHANGELOG.md`, tests and verifies, publishes to JetBrains Marketplace, creates a GitHub Release, commits the changelog back to `main` |
 
-To release a new version:
+To release a new version, keep adding entries under `## [Unreleased]` in `CHANGELOG.md`, then push a tag:
 
-1. Update `version` in `gradle.properties` and rename `## [Unreleased]` in `CHANGELOG.md` to the new version.
-2. Commit and push.
-3. `git tag v<version> && git push origin v<version>`
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+Everything else comes from the tag:
+
+- `version` and the plugin's `release-version` (`1.0.1` → `10`); `version` in `gradle.properties` is only used for local builds.
+- `release-date`: the date of the first tag in the same major version (`v1.0.1` reuses the date of `v1.0.0`), as JetBrains licensing expects.
+- `CHANGELOG.md`: `[Unreleased]` becomes `1.0.1`, and it is also used for the plugin's What's New and the GitHub Release notes.
+
+Paid plugins cannot be `0.x`, so tags start at `v1.0.0`.
 
 Publishing needs the `PUBLISH_TOKEN` repository secret (a JetBrains Marketplace token).
 

@@ -150,13 +150,21 @@ GitHub Actions（`.github/workflows/`）：
 | Workflow | 觸發時機 | 內容 |
 |---|---|---|
 | `build.yml` | push 到 `main`、開 PR | 建置 ZIP、跑所有測試（含效能曲線）、驗證 GoLand 與 IntelliJ IDEA Ultimate |
-| `release.yml` | 推 `v*` tag | 確認 tag 與 `version` 一致、測試與驗證、發佈到 JetBrains Marketplace、建立 GitHub Release |
+| `release.yml` | 推 `v*` tag | 由 tag 決定版本、更新 `CHANGELOG.md`、測試與驗證、發佈到 JetBrains Marketplace、建立 GitHub Release、把 CHANGELOG commit 回 `main` |
 
-發新版：
+發新版：平常把修改記在 `CHANGELOG.md` 的 `## [Unreleased]` 底下，發版時只要推 tag：
 
-1. 修改 `gradle.properties` 的 `version`，並把 `CHANGELOG.md` 的 `## [Unreleased]` 改成新版號。
-2. commit、push。
-3. `git tag v<version> && git push origin v<version>`
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+其他資訊都由 tag 決定：
+
+- `version` 與外掛的 `release-version`（`1.0.1` → `10`）；`gradle.properties` 的 `version` 只用於本機建置。
+- `release-date`：同一個主要版本最早的 tag 日期（`v1.0.1` 沿用 `v1.0.0` 的日期），符合 JetBrains 授權的規則。
+- `CHANGELOG.md`：`[Unreleased]` 改成 `1.0.1`，外掛的 What's New 與 GitHub Release 說明也取自這一段。
+
+付費外掛不能是 `0.x`，tag 從 `v1.0.0` 開始。
 
 發佈需要 Repository secret `PUBLISH_TOKEN`（JetBrains Marketplace 的 Token）。
 

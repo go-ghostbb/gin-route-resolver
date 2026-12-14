@@ -1,15 +1,21 @@
-# 推送版本 tag（例如 v0.1.1）時自動發佈：
-#   1. 確認 tag 與 gradle.properties 的 version 一致（避免發錯版本）
-#   2. 跑測試與 Plugin Verifier（GoLand + IntelliJ IDEA Ultimate），任何一項失敗就不發佈
-#   3. 上傳到 JetBrains Marketplace（需要 Repository secret：PUBLISH_TOKEN）
-#   4. 建立 GitHub Release，附上外掛 ZIP
+# 推送版本 tag（例如 v1.0.1）時自動發佈，版本資訊全部由 tag 決定：
+#   - version         ← tag（v1.0.1 → 1.0.1）
+#   - release-version ← version 的 major + minor（1.0.1 → 10，build.gradle.kts 自動計算）
+#   - release-date    ← 同一個主要版本最早的 tag 日期（v1.0.0、v1.0.1 都用 v1.0.0 的日期，JetBrains 授權依此判斷）
+#   - CHANGELOG       ← [Unreleased] 改成 [1.0.1]，發佈後 commit 回 main
+#
+# 流程：
+#   1. 由 tag 算出版本與發佈日期
+#   2. patchChangelog（外掛的 What's New 也會用這個版本的段落）
+#   3. 跑測試與 Plugin Verifier（GoLand + IntelliJ IDEA Ultimate），任何一項失敗就不發佈
+#   4. 上傳到 JetBrains Marketplace（需要 Repository secret：PUBLISH_TOKEN）
+#   5. 建立 GitHub Release，附上外掛 ZIP
+#   6. 把更新後的 CHANGELOG.md commit 回 main
 #
 # 注意：外掛的第一個版本必須在 Marketplace 網站手動上傳，之後的版本才能用這個流程。
 #
-# 發版步驟：
-#   1. 修改 gradle.properties 的 version，並把 CHANGELOG.md 的 [Unreleased] 改成該版號
-#   2. commit、push
-#   3. git tag v<version> && git push origin v<version>
+# 發版步驟（只要打 tag）：
+#   git tag v1.0.1 && git push origin v1.0.1
 name: Release
 
 on:
@@ -17,7 +23,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # 建立 GitHub Release 需要
+  contents: write # 建立 GitHub Release、commit CHANGELOG 需要
 
 jobs:
   release:
@@ -30,33 +36,64 @@ jobs:
           large-packages: false
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 需要所有 tag 才能找出主要版本的第一次發佈日期
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Check tag matches version
+      - name: Version from tag
+        id: version
         run: |
-          version=$(grep '^version=' gradle.properties | cut -d= -f2)
-          tag="${GITHUB_REF_NAME#v}"
-          if [ "$version" != "$tag" ]; then
-            echo "::error::Tag v$tag does not match version=$version in gradle.properties"
+          version="${GITHUB_REF_NAME#v}"
+          if ! echo "$version" | grep -Eq '^[1-9][0-9]*\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag $GITHUB_REF_NAME must look like v1.2.3 (major >= 1: paid plugins cannot be 0.x)"
             exit 1
           fi
+          series="${version%.*}" # 1.0.1 → 1.0
+          # 同一個主要版本最早的 tag 日期；這次就是第一個時，即為這個 tag 的日期
+          release_date=$(git for-each-ref --sort=creatordate --format='%(creatordate:format:%Y%m%d)' "refs/tags/v$series.*" | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release_date=$release_date" >> "$GITHUB_OUTPUT"
+          echo "GRADLE_ARGS=-Pversion=$version -PpluginReleaseDate=$release_date" >> "$GITHUB_ENV"
+          echo "Version $version, release date $release_date"
+
+      - name: Update CHANGELOG
+        run: ./gradlew patchChangelog $GRADLE_ARGS
 
       - name: Test and verify
-        run: ./gradlew test verifyPlugin -PverifyIdea=true
+        run: ./gradlew test verifyPlugin -PverifyIdea=true $GRADLE_ARGS
 
       - name: Publish to JetBrains Marketplace
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
-        run: ./gradlew publishPlugin
+        run: ./gradlew publishPlugin $GRADLE_ARGS
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes=$(./gradlew -q getChangelog --no-header --no-empty-sections $GRADLE_ARGS || echo "See CHANGELOG.md for details.")
           gh release create "$GITHUB_REF_NAME" build/distributions/*.zip \
             --title "$GITHUB_REF_NAME" \
-            --notes "Published to JetBrains Marketplace. See CHANGELOG.md for details."
+            --notes "Published to JetBrains Marketplace.
+
+          $notes"
+
+      - name: Commit CHANGELOG to main
+        run: |
+          cp CHANGELOG.md "$RUNNER_TEMP/CHANGELOG.md"
+          git fetch origin main
+          # tag 之後 main 若又改了 CHANGELOG，直接覆蓋會弄丟新內容：改成提醒手動處理
+          if ! git diff --quiet "$GITHUB_REF_NAME" origin/main -- CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md changed on main after $GITHUB_REF_NAME; move [Unreleased] to [${{ steps.version.outputs.version }}] manually"
+            exit 0
+          fi
+          git checkout -B main origin/main
+          cp "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "docs: update CHANGELOG for ${{ steps.version.outputs.version }}"
+          git push origin main
