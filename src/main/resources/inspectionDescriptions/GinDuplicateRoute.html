@@ -1,0 +1,11 @@
+<html>
+<body>
+Reports gin routes that would make gin panic at startup (Pro feature):
+<ul>
+  <li>The same method and path registered twice, including registrations through different groups that end up at the same path.</li>
+  <li>Path parameters with different names at the same position, such as <code>/users/:id</code> and <code>/users/:name</code>.</li>
+</ul>
+<p>Paths are compared after resolving every <code>Group()</code> prefix, so conflicts across files and packages are found too.
+Routes whose path cannot be resolved completely are not checked.</p>
+</body>
+</html>

@@ -61,6 +61,19 @@ class GinRouteIndex(
 
     val files: Set<VirtualFile> get() = byFile.keys
 
+    /**
+     * 會讓 gin 啟動時 panic 的路由衝突（見 [GinRouteConflicts]）：路由 → 與它衝突的其他路由。
+     * 只比對完整推導出的路徑，含 `{...}` 佔位的路由不判斷，避免誤報。
+     */
+    val conflicts: Map<GinRoute, List<GinRouteConflicts.Conflict<GinRoute>>> by lazy {
+        GinRouteConflicts.find(
+            routes.filter { it.complete },
+            method = { it.method },
+            path = { it.path },
+            sameSource = { a, b -> a.registration === b.registration },
+        )
+    }
+
     companion object {
         val EMPTY = GinRouteIndex(emptyList(), emptyMap())
     }
