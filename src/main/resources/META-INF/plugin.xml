@@ -13,7 +13,7 @@
       <li>Inline hints showing the resolved path at the end of each <code>GET / POST / ...</code> registration;
           click a hint to copy the path, the URL or a cURL command, or to jump to the handler.</li>
       <li><b>Pro</b>: generate <a href="https://www.jetbrains.com/help/idea/http-client-in-product-code-editor.html">HTTP Client</a>
-          requests from <a href="https://github.com/swaggo/swag">swag</a> annotations, with the real route path and JSON bodies built from your structs.</li>
+          requests from <a href="https://github.com/swaggo/swag">swag</a> annotations, with the real route path and JSON bodies built from your structs, also in the HTTP Client tab of the Endpoints tool window.</li>
       <li><b>Pro</b>: warns about duplicate or conflicting routes that would make gin panic at startup.</li>
       <li><b>Pro</b>: the full middleware chain of every route, from <code>gin.Default()</code> and <code>Use()</code> through every group.</li>
       <li>Contributes a <b>Gin</b> framework to the built-in Endpoints tool window (GoLand / IntelliJ IDEA Ultimate), and resolves gin routes in the URLs tab of Search Everywhere and in the HTTP Client.</li>

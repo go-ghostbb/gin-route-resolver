@@ -49,6 +49,8 @@ tasks.runIde {
     jvmArgs("-Didea.is.internal=true", "-Xmx3g")
     // -PrunIdeProject=/path/to/go/project：沙盒 IDE 啟動時直接開該專案
     providers.gradleProperty("runIdeProject").orNull?.takeIf { it.isNotBlank() }?.let { args(it) }
+    // -PginSimulateFree=true：模擬沒有 Pro 授權，預覽免費版的畫面
+    systemProperty("gin.simulate.free", providers.gradleProperty("ginSimulateFree").getOrElse("false"))
 }
 
 intellijPlatform {

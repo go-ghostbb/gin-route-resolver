@@ -26,6 +26,7 @@ import com.intellij.ui.LicensingFacade
  */
 object GinLicense {
     private const val NOTIFICATION_GROUP = "Gin Route Resolver"
+    private const val SIMULATE_FREE_PROPERTY = "gin.simulate.free"
     private const val MARKETPLACE_URL = "https://plugins.jetbrains.com/search?search=Gin%20Route%20Resolver"
 
     /**
@@ -36,6 +37,9 @@ object GinLicense {
 
     /** 能不能使用 Pro 功能。 */
     fun isPro(): Boolean {
+        // 開發用：模擬「沒有授權」，預覽免費版的畫面（./gradlew runIde -PginSimulateFree=true）。
+        // 只能關閉功能、不能開啟，所以不會成為繞過授權的方法。
+        if (java.lang.Boolean.getBoolean(SIMULATE_FREE_PROPERTY)) return false
         val code = productCode ?: return true // 還不是付費外掛：全部開放
         val stamp = LicensingFacade.getInstance()?.getConfirmationStamp(code) ?: return false
         return hasValidStamp(stamp)
@@ -47,6 +51,9 @@ object GinLicense {
      */
     private fun hasValidStamp(stamp: String): Boolean =
         stamp.startsWith("key:") || stamp.startsWith("stamp:") || stamp.startsWith("eval:")
+
+    /** Pro 功能的選單文字：沒有授權時加上「(Pro)」，讓使用者點擊前就知道需要訂閱。 */
+    fun label(text: String): String = if (isPro()) text else GinBundle.message("pro.label", text)
 
     /**
      * 給 Pro 功能的入口使用：有授權回傳 true；沒有就顯示「需要訂閱」通知並回傳 false。

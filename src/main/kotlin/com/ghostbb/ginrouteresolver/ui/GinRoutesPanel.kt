@@ -325,6 +325,11 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
 
     /** 為選取的路由產生 .http 請求並開啟（Pro）。 */
     private inner class OpenHttpAction : RouteAction(GinBundle.message("action.http.selected"), AllIcons.Actions.Execute) {
+        override fun update(e: AnActionEvent) {
+            super.update(e)
+            e.presentation.text = GinLicense.label(GinBundle.message("action.http.selected"))
+        }
+
         override fun actionPerformed(e: AnActionEvent) {
             val route = selectedRoute() ?: return
             GinHttpGenerator.open(project, listOf(route))
@@ -338,6 +343,7 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
         override fun update(e: AnActionEvent) {
             e.presentation.isEnabled = table.rowCount > 0
+            e.presentation.text = GinLicense.label(GinBundle.message("action.http.all"))
         }
 
         override fun actionPerformed(e: AnActionEvent) {

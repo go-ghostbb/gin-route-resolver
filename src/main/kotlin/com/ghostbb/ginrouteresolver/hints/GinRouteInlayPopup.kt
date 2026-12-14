@@ -5,6 +5,7 @@ import com.ghostbb.ginrouteresolver.GinIcons
 import com.ghostbb.ginrouteresolver.analysis.GinRoute
 import com.ghostbb.ginrouteresolver.analysis.GinRouteService
 import com.ghostbb.ginrouteresolver.http.GinHttpGenerator
+import com.ghostbb.ginrouteresolver.licensing.GinLicense
 import com.ghostbb.ginrouteresolver.ui.GinRoutesToolWindowFactory
 import com.ghostbb.ginrouteresolver.ui.GinUi
 import com.goide.psi.GoCallExpr
@@ -89,7 +90,7 @@ object GinRouteInlayPopup {
             group.add(action(GinBundle.message("inlay.action.copy.curl"), AllIcons.Nodes.Console) {
                 copy(project, curl(route, baseUrl(project)))
             })
-            group.add(action(GinBundle.message("inlay.action.http"), AllIcons.Actions.Execute) {
+            group.add(action(GinLicense.label(GinBundle.message("inlay.action.http")), AllIcons.Actions.Execute) {
                 GinHttpGenerator.open(project, listOf(route))
             })
             group.add(action(GinBundle.message("inlay.action.show.toolwindow"), GinIcons.Gin) {
