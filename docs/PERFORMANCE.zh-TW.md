@@ -95,7 +95,7 @@ func Register(g *gin.RouterGroup) {      // 每個 package 都有同名的 Regis
 
 - 行尾提示：停止打字 0.6 秒後，針對開著的編輯器更新
 - Gin Routes 工具視窗：停止打字 1.5 秒後，且視窗有顯示時
-- Search Everywhere / Endpoints 視窗：打開時
+- Endpoints 視窗、Search Everywhere 的 URLs 分頁：打開時
 
 分析在背景執行緒進行，而且是「寫入優先」：使用者一打字，進行中的分析就會被取消並重新排程，
 **不會卡住編輯器**。成本只是背景 CPU 用量，以及提示更新的延遲。

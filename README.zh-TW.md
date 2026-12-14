@@ -33,12 +33,8 @@ func RegisterRoutes(g *gin.RouterGroup) {
   - 滑過出現底線，點擊跳出選單：Copy Path、Copy URL、Copy as cURL、Show in Gin Routes、Go to Handler。
   - Copy URL／cURL 使用的 Base URL 也在同一個選單設定（預設 `http://localhost:8080`，每個專案各自保存）。
   - 可從 Gin Routes 工具列的切換按鈕開關。
-- **Search Everywhere**：連按兩下 <kbd>Shift</kbd>，切到「Gin Routes」分頁。
-  - 可以用路徑或 handler 模糊搜尋。
-  - 可以加 method 前綴，例如 `POST /users`。
-  - 也可以直接貼實際 URL，例如 `http://localhost:8080/api/v1/users/42?x=1`，會找到 `/api/v1/users/:id`。
 - **內建 Endpoints 整合**：在 Endpoints 工具視窗的 framework 篩選中新增「Gin」。
-  內建的 URL 搜尋與 HTTP Client 也能解析到 gin 路由。
+  也可以在 Search Everywhere（連按兩下 <kbd>Shift</kbd>）的「URLs」分頁搜尋 gin 路由，HTTP Client 也能解析到。
   需要內建的 Microservices 外掛，GoLand 與 IntelliJ IDEA Ultimate 都有附。
 
 ## 安裝
@@ -46,7 +42,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 1. 下載外掛 ZIP，或自行建置（見[開發](#開發)）。
 2. 到 *Settings → Plugins → ⚙ → Install Plugin from Disk...* 選擇 ZIP。
 
-需求：GoLand 2025.3 以上，或 IntelliJ IDEA Ultimate 2025.3 以上並安裝 Go plugin。
+需求：GoLand 2026.3 以上，或 IntelliJ IDEA Ultimate 2026.3 以上並安裝 Go plugin。
 
 ## 支援的寫法
 
@@ -102,7 +98,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 |---|---|
 | `GinRouteCollectorTest` | 整合測試：在真的 Go 專案上跑分析。`samples/gin-demo` 本身就是測試資料，註解裡寫的預期路徑都會被驗證 |
 | `GinPerformanceTest` | 產生 N 個 package 的合成專案，量測耗時，並驗證每條路由都推導完整 |
-| `GinPathsTest`、`GinRouteMatcherTest` | 路徑接法與搜尋比對的單元測試 |
+| `GinPathsTest` | 路徑接法的單元測試 |
 
 整合測試用 GOPATH 模式解析 import。
 `src/test/testData/goroot` 是假的 Go SDK，只有 `fmt`、`net/http`、`path`。
@@ -121,6 +117,5 @@ func RegisterRoutes(g *gin.RouterGroup) {
 | `analysis/GinRoute.kt`、`GinPaths.kt`、`GinPsi.kt` | 路由資料與索引、與 gin 相同的路徑接法、Go PSI 工具 |
 | `ui/GinRoutesPanel.kt`、`GinRoutesToolWindowFactory.kt` | Gin Routes 工具視窗 |
 | `hints/GinRouteInlayManager.kt`、`GinRouteInlayRenderer.kt`、`GinRouteInlayPopup.kt` | 行尾路由提示：自繪 inlay、滑鼠處理、點擊選單 |
-| `search/GinRouteSearchContributor.kt`、`GinRouteMatcher.kt` | Search Everywhere 分頁。刻意使用舊版 API，原因見檔案開頭註解 |
 | `endpoints/` | 內建 Endpoints 與 URL 解析整合（選用相依 `com.intellij.microservices.ui`） |
 | `GinIcons.kt`、`ui/GinUi.kt`、`GinBundle.kt` | 圖示、共用介面工具、介面文字 |

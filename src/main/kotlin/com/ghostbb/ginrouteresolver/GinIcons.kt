@@ -11,7 +11,7 @@ import javax.swing.Icon
  *   - 依螢幕縮放（HiDPI / Retina）以向量方式繪製，不會糊
  */
 object GinIcons {
-    /** 路由（Search Everywhere、Endpoints、選單…）使用的彩色圖示：一杯 gin tonic。 */
+    /** 路由（Endpoints、選單…）使用的彩色圖示：一杯 gin tonic。 */
     @JvmField
     val Gin: Icon = IconLoader.getIcon("/icons/gin.svg", GinIcons::class.java)
 

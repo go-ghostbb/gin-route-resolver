@@ -7,7 +7,7 @@ import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.ui.JBColor
 
 /**
- * 各個介面（工具視窗、Search Everywhere、行尾提示選單）共用的小工具，
+ * 各個介面（工具視窗、Endpoints、行尾提示選單）共用的小工具，
  * 集中在這裡避免每個地方各寫一份。
  */
 object GinUi {

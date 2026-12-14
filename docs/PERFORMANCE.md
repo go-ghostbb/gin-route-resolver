@@ -97,7 +97,7 @@ Names such as `Register`, `RegisterRoutes` or `Setup` are very common in large p
 
 - Inline hints: 0.6 s after you stop typing, for the open editors
 - Gin Routes tool window: 1.5 s after you stop typing, when the window is visible
-- Search Everywhere and the Endpoints tool window: when opened
+- Endpoints tool window and the URLs tab of Search Everywhere: when opened
 
 Analysis runs on a background thread with write-action priority.
 As soon as you type, a running analysis is cancelled and rescheduled, so **it never blocks the editor**.

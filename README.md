@@ -35,12 +35,8 @@ struct fields, interface methods and closures.
   - Hover to underline it, then click to open a menu: *Copy Path*, *Copy URL*, *Copy as cURL*, *Show in Gin Routes*, *Go to Handler*.
   - Set the base URL used by *Copy URL* / *Copy as cURL* in the same menu (default `http://localhost:8080`, saved per project).
   - Turn the hints on or off with the toggle button in the Gin Routes toolbar.
-- **Search Everywhere**: a *Gin Routes* tab (press <kbd>Shift</kbd> twice).
-  - Fuzzy-search by path or handler.
-  - Add a method prefix such as `POST /users`.
-  - Paste a real URL such as `http://localhost:8080/api/v1/users/42?x=1` to find the matching `/api/v1/users/:id`.
 - **Built-in Endpoints integration**: adds a *Gin* framework to the Endpoints tool window.
-  The plugin also resolves gin routes in the built-in URL search and in the HTTP Client.
+  Gin routes can also be found in the *URLs* tab of Search Everywhere (press <kbd>Shift</kbd> twice), and resolved in the HTTP Client.
   This requires the bundled Microservices plugin, which GoLand and IntelliJ IDEA Ultimate include.
 
 ## Installation
@@ -48,7 +44,7 @@ struct fields, interface methods and closures.
 1. Download the plugin ZIP, or build it yourself (see [Development](#development)).
 2. Go to *Settings → Plugins → ⚙ → Install Plugin from Disk...* and select the ZIP.
 
-Requirements: GoLand 2025.3 or later, or IntelliJ IDEA Ultimate 2025.3 or later with the Go plugin.
+Requirements: GoLand 2026.3 or later, or IntelliJ IDEA Ultimate 2026.3 or later with the Go plugin.
 
 ## Supported patterns
 
@@ -105,7 +101,7 @@ After a code change, restart `runIde` to pick it up; dynamic plugin reload does 
 |---|---|
 | `GinRouteCollectorTest` | Integration tests on a real Go project. `samples/gin-demo` is the test data: every expected path written in its comments is verified |
 | `GinPerformanceTest` | Generates a synthetic N-package project, measures the analysis time and checks that every route resolves completely |
-| `GinPathsTest`, `GinRouteMatcherTest` | Unit tests for path joining and search matching |
+| `GinPathsTest` | Unit tests for path joining |
 
 The integration tests resolve imports in GOPATH mode.
 `src/test/testData/goroot` is a stub Go SDK containing only `fmt`, `net/http` and `path`.
@@ -124,6 +120,5 @@ The UI packages only read from `GinRouteService`. The `analysis` package has no 
 | `analysis/GinRoute.kt`, `GinPaths.kt`, `GinPsi.kt` | Route model and index, gin-compatible path joining, Go PSI helpers |
 | `ui/GinRoutesPanel.kt`, `GinRoutesToolWindowFactory.kt` | Gin Routes tool window |
 | `hints/GinRouteInlayManager.kt`, `GinRouteInlayRenderer.kt`, `GinRouteInlayPopup.kt` | Inline hints: custom-drawn inlay, mouse handling and click menu |
-| `search/GinRouteSearchContributor.kt`, `GinRouteMatcher.kt` | Search Everywhere tab. It intentionally uses the legacy API; the reason is at the top of the file |
 | `endpoints/` | Built-in Endpoints and URL resolver integration (optional dependency on `com.intellij.microservices.ui`) |
 | `GinIcons.kt`, `ui/GinUi.kt`, `GinBundle.kt` | Icons, shared UI helpers, UI strings |
