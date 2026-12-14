@@ -68,7 +68,8 @@ func RegisterRoutes(g *gin.RouterGroup) {
 
 分析結果會快取，直到 Go 程式碼變動才重算。分析在背景執行，不會卡住編輯器：
 100 個 package、1,200 條路由的專案約 2 秒，400 個 package、4,800 條路由約 5 秒。
-量測方式、數據，以及怎麼看自己專案的數字，見 [docs/PERFORMANCE.zh-TW.md](docs/PERFORMANCE.zh-TW.md)。
+每次分析完會把耗時寫一行到 idea.log（*Help → Show Log in Finder*），
+滑鼠移到 Gin Routes 工具視窗的「N routes」上也會顯示同樣的內容。
 
 ## 開發
 

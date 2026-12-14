@@ -151,7 +151,7 @@ class GinPerformanceTest : GinFixtureTestCase() {
      * 推導步數與搜尋次數是固定的，用它們抓「演算法退化」（例如又變回 N²）。
      *
      * 目前每個 package 約 43 步、2 次搜尋（variable + implements），依名稱掃描固定 2 次。
-     * 門檻留了約 40% 的餘裕；若是刻意改變演算法而超過，請同步調整這裡與 docs/PERFORMANCE.md。
+     * 門檻留了約 40% 的餘裕；若是刻意改變演算法而超過，請同步調整這裡。
      */
     private fun assertWithinBudget(packages: Int, s: GinStats) {
         assertTrue("resolver steps grew too fast: ${s.resolverSteps} for $packages packages", s.resolverSteps <= packages * 60)

@@ -72,7 +72,8 @@ Parts that cannot be resolved statically (for example a prefix read from a confi
 
 Results are cached until Go code changes. A full analysis runs in the background and never blocks the editor:
 it takes about 2 seconds for a 100-package / 1,200-route project and about 5 seconds for 400 packages / 4,800 routes.
-See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for the measurements, and for how to see the numbers for your own project.
+After each analysis the plugin writes one line with timings to idea.log (*Help → Show Log in Finder/Explorer*);
+the same text appears when you hover over "N routes" in the Gin Routes tool window.
 
 ## Development
 
