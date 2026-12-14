@@ -24,7 +24,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 
 ## 功能
 
-- **Gin Routes 工具視窗**（下方，圖示在左下角）：列出 Method、Path、Handler、位置。
+- **Gin Routes 工具視窗**（下方，圖示在左下角）：列出 Method、Path、位置；右側詳細面板顯示選取路由的 handler 與 middleware。
   - 可以過濾、排序。
   - 雙擊跳到註冊處。
   - 右鍵可「Go to Handler」或「Copy Path」。
@@ -36,6 +36,17 @@ func RegisterRoutes(g *gin.RouterGroup) {
 - **內建 Endpoints 整合**：在 Endpoints 工具視窗的 framework 篩選中新增「Gin」。
   也可以在 Search Everywhere（連按兩下 <kbd>Shift</kbd>）的「URLs」分頁搜尋 gin 路由，HTTP Client 也能解析到。
   需要內建的 Microservices 外掛，GoLand 與 IntelliJ IDEA Ultimate 都有附。
+
+### Pro 功能（訂閱制）
+
+- **產生 .http 請求**：行尾提示選單的「Open in HTTP Client」，或 Gin Routes 工具列的「Generate .http」，會為選取（或目前顯示）的路由產生 scratch 檔。
+  - handler 有 [swag](https://github.com/swaggo/swag) 註解時，帶入 query／header 參數、`Content-Type`／`Accept`、`@Security` 對應的 header，並依 `@Param ... body` 的 struct（`json`／`example` tag）產生 JSON 範例。
+  - 沒有 swag 註解時維持原本的簡單格式（method + URL，POST／PUT／PATCH 附 `{}`）。
+  - URL 一律使用分析出的完整路徑；`@Router` 與實際不符時會加註提醒。
+  - 內建 Endpoints 工具視窗的「HTTP Client」分頁也會使用同一份 swag 資料（參數、header、JSON body）。
+- **重複路由檢查**：標出會讓 gin 啟動時 panic 的註冊——同 method 同路徑註冊兩次，或同位置參數名稱不同（`/users/:id` 與 `/users/:name`）。
+- **完整 middleware 列表**：Gin Routes 右側的詳細面板依執行順序列出 handler 前的所有 middleware；雙擊跳到定義，右鍵可跳到註冊處。包含
+  `gin.Default()` 的 Logger／Recovery、註冊前的 `Use()`、`Group()` 參數、路由本身的 middleware。
 
 ## 安裝
 

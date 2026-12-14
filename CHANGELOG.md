@@ -13,4 +13,8 @@
 - *Gin* framework in the built-in Endpoints tool window, and gin route resolution in URL search and the HTTP Client
 - Interface calls are matched to implementations by type, not by method name
 - Analysis statistics in idea.log and in the tool window status tooltip
+- Pro: generate IntelliJ HTTP Client requests from swag annotations (plain format when there are none),
+  also in the HTTP Client tab of the Endpoints tool window
+- Pro: inspection for duplicate and conflicting routes
+- Pro: full middleware chain of each route
 - Integration and performance tests

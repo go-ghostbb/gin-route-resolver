@@ -26,7 +26,7 @@ struct fields, interface methods and closures.
 
 ## Features
 
-- **Gin Routes tool window** (bottom; its icon is in the lower-left toolbar): method, path, handler and location.
+- **Gin Routes tool window** (bottom; its icon is in the lower-left toolbar): method, path and location, with a details panel on the right for the selected route (handler and middleware chain).
   - Filter and sort the list.
   - Double-click a route to jump to its registration.
   - Right-click for *Go to Handler* and *Copy Path*.
@@ -38,6 +38,18 @@ struct fields, interface methods and closures.
 - **Built-in Endpoints integration**: adds a *Gin* framework to the Endpoints tool window.
   Gin routes can also be found in the *URLs* tab of Search Everywhere (press <kbd>Shift</kbd> twice), and resolved in the HTTP Client.
   This requires the bundled Microservices plugin, which GoLand and IntelliJ IDEA Ultimate include.
+
+### Pro features (subscription)
+
+- **Generate .http requests**: *Open in HTTP Client* in the hint menu, or *Generate .http* in the Gin Routes toolbar, writes a scratch file for the selected (or all shown) routes.
+  - If the handler has [swag](https://github.com/swaggo/swag) annotations, the request includes query/header parameters, `Content-Type`/`Accept`, `@Security` headers and a JSON body sample built from the `@Param ... body` struct (`json`/`example` tags).
+  - Without swag annotations, the request uses the plain format (method + URL, `{}` body for POST/PUT/PATCH).
+  - The URL always uses the resolved path. If `@Router` disagrees, a note is added.
+  - The *HTTP Client* tab of the built-in Endpoints tool window uses the same swag data (parameters, headers and JSON body).
+- **Duplicate route inspection**: warns about registrations that would make gin panic at startup:
+  the same method and path registered twice, or different parameter names at the same position (`/users/:id` vs `/users/:name`).
+- **Middleware chain**: the details panel on the right of Gin Routes lists every middleware that runs before the handler, in order. Double-click one to jump to its definition; right-click for *Go to Registration*. The chain includes
+  `gin.Default()`'s Logger/Recovery, `Use()` calls before the registration, `Group()` arguments and route-level handlers.
 
 ## Installation
 
