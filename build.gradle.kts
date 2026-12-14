@@ -1,5 +1,6 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -75,6 +76,11 @@ intellijPlatform {
             // 有設定本機 GoLand 就用本機的（快）；否則讓工具挑選相容範圍內的建議版本（會下載）
             val localPath = providers.gradleProperty("platformLocalPath").orNull
             if (!localPath.isNullOrBlank()) local(file(localPath)) else recommended()
+            // -PverifyIdea=true：再驗證 IntelliJ IDEA Ultimate（Go plugin 從 Marketplace 取得；第一次會下載 IDE）
+            // CI 一律開啟；本機預設關閉，避免每次都多花幾分鐘
+            if (providers.gradleProperty("verifyIdea").orNull == "true") {
+                create(IntelliJPlatformType.IntellijIdeaUltimate, providers.gradleProperty("platformVersion"))
+            }
         }
     }
 

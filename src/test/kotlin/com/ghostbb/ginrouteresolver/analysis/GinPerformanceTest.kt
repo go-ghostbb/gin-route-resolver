@@ -26,6 +26,7 @@ class GinPerformanceTest : GinFixtureTestCase() {
 
         val index = analyse()
         report("medium", index.stats)
+        assertWithinBudget(50, index.stats)
         assertEquals(50 * (10 + 2), index.routes.size)
         val incomplete = index.routes.filter { !it.complete }
         assertTrue(
@@ -46,6 +47,7 @@ class GinPerformanceTest : GinFixtureTestCase() {
             // 1) 冷啟動：程式碼剛變動過，整份重算
             val coldIndex = analyse()
             report("cold n=$packages", coldIndex.stats)
+            assertWithinBudget(packages, coldIndex.stats)
             assertEquals(packages * (10 + 2), coldIndex.routes.size)
             assertTrue(coldIndex.routes.all { it.complete })
 
@@ -142,6 +144,20 @@ class GinPerformanceTest : GinFixtureTestCase() {
             document.insertString(document.textLength, "\n// edited\n")
         }
         PsiDocumentManager.getInstance(project).commitAllDocuments()
+    }
+
+    /**
+     * 不受機器速度影響的效能門檻：耗時會因機器 / CI 負載而異，不適合當門檻；
+     * 推導步數與搜尋次數是固定的，用它們抓「演算法退化」（例如又變回 N²）。
+     *
+     * 目前每個 package 約 43 步、2 次搜尋（variable + implements），依名稱掃描固定 2 次。
+     * 門檻留了約 40% 的餘裕；若是刻意改變演算法而超過，請同步調整這裡與 docs/PERFORMANCE.md。
+     */
+    private fun assertWithinBudget(packages: Int, s: GinStats) {
+        assertTrue("resolver steps grew too fast: ${s.resolverSteps} for $packages packages", s.resolverSteps <= packages * 60)
+        assertTrue("too many searches: ${s.searches} for $packages packages", s.searches <= packages * 3 + 10)
+        val nameScans = s.searchBreakdown["callsByName"]?.substringBefore('/')?.toIntOrNull() ?: 0
+        assertTrue("call-site scans should be one per name, got $nameScans", nameScans <= 5)
     }
 
     private fun report(label: String, s: GinStats) {

@@ -1,0 +1,114 @@
+# 每次 push 到 main / 開 PR 時自動執行：
+#   build  ─ 建置外掛 ZIP（上傳成 artifact，可直接下載安裝測試）
+#   test   ─ 單元 + 整合測試，加上效能規模曲線（25～400 個 package）；PERF 數字寫進執行摘要
+#   verify ─ Plugin Verifier：GoLand（支援範圍內的建議版本）+ IntelliJ IDEA Ultimate
+#
+# 效能測試以「推導步數 / 搜尋次數」當門檻（見 GinPerformanceTest.assertWithinBudget），
+# 不受 CI 機器速度影響；耗時只記錄、不判定。
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build plugin
+        run: ./gradlew buildPlugin
+
+      - name: Upload plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: build/distributions/*.zip
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests (including performance scaling)
+        run: ./gradlew test -PginPerfScaling=true
+
+      - name: Performance summary
+        if: always()
+        run: |
+          {
+            echo "## Performance"
+            echo '```'
+            grep -ho 'PERF|[^<&]*' build/test-results/test/*.xml || echo "no PERF output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            build/test-results/test
+            build/reports/tests/test
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # 要下載 GoLand 與 IntelliJ IDEA Ultimate，先騰出磁碟空間
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify plugin (GoLand + IntelliJ IDEA Ultimate)
+        run: ./gradlew verifyPlugin -PverifyIdea=true
+
+      - name: Verifier summary
+        if: always()
+        run: |
+          {
+            echo "## Plugin Verifier"
+            for f in build/reports/pluginVerifier/*/plugins/*/*/verification-verdict.txt; do
+              ide=$(echo "$f" | cut -d/ -f4)
+              echo "- **$ide**: $(cat "$f")"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verifier report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-verifier
+          path: build/reports/pluginVerifier
