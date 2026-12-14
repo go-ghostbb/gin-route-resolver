@@ -56,7 +56,7 @@ struct fields, interface methods and closures.
 Search for **Gin Route Resolver** in *Settings → Plugins → Marketplace*.
 
 To install a build manually, download the ZIP from
-[GitHub Releases](https://github.com/go-ghostbb/gin-route-resolver/releases) or build it yourself
+[GitHub Releases](https://github.com/go-ghostbb/gin-endpoints/releases) or build it yourself
 (see [Development](#development)), then use *Settings → Plugins → ⚙ → Install Plugin from Disk...*.
 
 Requirements: GoLand 2026.3 or later, or IntelliJ IDEA Ultimate 2026.3 or later with the Go plugin.

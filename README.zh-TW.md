@@ -52,7 +52,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 
 在 *Settings → Plugins → Marketplace* 搜尋 **Gin Route Resolver**。
 
-要手動安裝的話，從 [GitHub Releases](https://github.com/go-ghostbb/gin-route-resolver/releases) 下載 ZIP
+要手動安裝的話，從 [GitHub Releases](https://github.com/go-ghostbb/gin-endpoints/releases) 下載 ZIP
 或自行建置（見[開發](#開發)），再到 *Settings → Plugins → ⚙ → Install Plugin from Disk...* 選擇 ZIP。
 
 需求：GoLand 2026.3 以上，或 IntelliJ IDEA Ultimate 2026.3 以上並安裝 Go plugin。
