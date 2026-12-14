@@ -72,7 +72,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 | 路徑運算 | 常數、`+` 串接、`fmt.Sprintf`、`path.Join` |
 | 註冊方法 | `GET POST PUT PATCH DELETE HEAD OPTIONS Any Handle Match Static StaticFS StaticFile StaticFileFS` |
 
-無法靜態推導的部分（例如從設定檔讀出的前綴）會顯示為 `{cfg.Prefix}` 或 `{?}` 並加上波浪底線，路由仍會列出。
+無法靜態推導的部分（例如從設定檔讀出的前綴）會顯示為 `{cfg.Prefix}` 或 `{?}` 並以灰色標示，路由仍會列出。
 `*gin.Engine` 一律視為根路徑 `/`。`_test.go` 與 `vendor/` 不納入。
 
 ## 效能
@@ -85,6 +85,18 @@ func RegisterRoutes(g *gin.RouterGroup) {
 ## 開發
 
 需求：JDK 21 以上（可用 GoLand 內附的 JBR）。
+
+常用指令都包在 `Makefile` 裡，執行 `make` 可以列出全部。有 `~/Applications/GoLand.app` 時會直接用它（可用 `GOLAND=...` 覆寫）。
+
+| 指令 | 用途 |
+|---|---|
+| `make test` / `make build` | 跑測試／打包外掛 zip |
+| `make check` | 與 CI 相同的完整檢查：測試、效能曲線、GoLand 與 IntelliJ IDEA Ultimate 相容性、打包 |
+| `make run` | 沙盒 IDE 開啟 `samples/gin-showcase`（涵蓋所有支援的寫法與 Pro 功能） |
+| `make run-free` | 同上，但模擬沒有 Pro 授權（`-PginSimulateFree=true`），預覽免費版畫面 |
+| `make run-demo` | 沙盒 IDE 開啟 `samples/gin-demo`（路徑推導） |
+
+對應的 Gradle 指令：
 
 ```bash
 # 用本機 GoLand 建置，免下載（也可以寫在 ~/.gradle/gradle.properties）

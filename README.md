@@ -77,7 +77,7 @@ Requirements: GoLand 2026.3 or later, or IntelliJ IDEA Ultimate 2026.3 or later 
 | Registration methods | `GET POST PUT PATCH DELETE HEAD OPTIONS Any Handle Match Static StaticFS StaticFile StaticFileFS` |
 
 Parts that cannot be resolved statically (for example a prefix read from a config file) are shown as
-`{cfg.Prefix}` or `{?}` with a wavy underline; the route is still listed.
+`{cfg.Prefix}` or `{?}` in gray; the route is still listed.
 `*gin.Engine` is always treated as the root `/`. `_test.go` files and `vendor/` are ignored.
 
 ## Performance
@@ -90,6 +90,19 @@ the same text appears when you hover over "N routes" in the Gin Routes tool wind
 ## Development
 
 Requirements: JDK 21+ (the JBR bundled with GoLand works).
+
+The `Makefile` wraps the common commands; run `make` to list them. It uses `~/Applications/GoLand.app` when present
+(override with `GOLAND=...`).
+
+| Command | What it does |
+|---|---|
+| `make test` / `make build` | Run tests / build the plugin zip |
+| `make check` | Everything CI runs: tests, performance scaling, compatibility with GoLand and IntelliJ IDEA Ultimate, zip |
+| `make run` | Sandbox IDE with `samples/gin-showcase`, which covers every supported pattern and Pro feature |
+| `make run-free` | Same, simulating no Pro license (`-PginSimulateFree=true`) to preview the free version |
+| `make run-demo` | Sandbox IDE with `samples/gin-demo` (path resolution) |
+
+The equivalent Gradle commands:
 
 ```bash
 # Build against a local GoLand installation (no download; can also go in ~/.gradle/gradle.properties)
