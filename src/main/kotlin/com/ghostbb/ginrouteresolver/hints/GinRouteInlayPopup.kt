@@ -4,6 +4,7 @@ import com.ghostbb.ginrouteresolver.GinBundle
 import com.ghostbb.ginrouteresolver.GinIcons
 import com.ghostbb.ginrouteresolver.analysis.GinRoute
 import com.ghostbb.ginrouteresolver.analysis.GinRouteService
+import com.ghostbb.ginrouteresolver.http.GinHttpGenerator
 import com.ghostbb.ginrouteresolver.ui.GinRoutesToolWindowFactory
 import com.ghostbb.ginrouteresolver.ui.GinUi
 import com.goide.psi.GoCallExpr
@@ -35,6 +36,7 @@ import javax.swing.Icon
  *   │ Copy Path                  │
  *   │ Copy URL                   │
  *   │ Copy as cURL               │
+ *   │ Open in HTTP Client    (Pro)│
  *   │ Show in Gin Routes         │
  *   │ Go to Handler              │
  *   ├────────────────────────────┤
@@ -86,6 +88,9 @@ object GinRouteInlayPopup {
             })
             group.add(action(GinBundle.message("inlay.action.copy.curl"), AllIcons.Nodes.Console) {
                 copy(project, curl(route, baseUrl(project)))
+            })
+            group.add(action(GinBundle.message("inlay.action.http"), AllIcons.Actions.Execute) {
+                GinHttpGenerator.open(project, listOf(route))
             })
             group.add(action(GinBundle.message("inlay.action.show.toolwindow"), GinIcons.Gin) {
                 GinRoutesToolWindowFactory.reveal(project, route.path)

@@ -2,5 +2,7 @@
     <extensions defaultExtensionNs="com.intellij">
         <microservices.endpointsProvider implementation="com.ghostbb.ginrouteresolver.endpoints.GinEndpointsProvider"/>
         <microservices.urlResolverFactory implementation="com.ghostbb.ginrouteresolver.endpoints.GinUrlResolverFactory"/>
+        <!-- Endpoints 視窗的 HTTP Client 分頁：依 swag 註解提供參數、header 與 body（Pro） -->
+        <microservices.oasSpecificationProvider implementation="com.ghostbb.ginrouteresolver.endpoints.GinOasSpecificationProvider"/>
     </extensions>
 </idea-plugin>

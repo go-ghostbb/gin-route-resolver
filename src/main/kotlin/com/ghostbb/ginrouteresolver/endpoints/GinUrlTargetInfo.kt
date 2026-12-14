@@ -13,7 +13,7 @@ import javax.swing.Icon
  * 把一條 [GinRoute] 轉成平台看得懂的 URL 描述。
  * [GinEndpointsProvider] 與 [GinUrlResolverFactory] 共用。
  */
-internal class GinUrlTargetInfo(private val route: GinRoute) : UrlTargetInfo {
+internal class GinUrlTargetInfo(val route: GinRoute) : UrlTargetInfo {
     override val schemes: List<String> get() = HTTP_SCHEMES   // http / https
     override val authorities: List<Authority> get() = emptyList() // 不限定 host
     override val path: UrlPath get() = toUrlPath(route.path)
