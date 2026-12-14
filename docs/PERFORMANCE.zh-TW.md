@@ -37,6 +37,10 @@ func Register(g *gin.RouterGroup) {      // 每個 package 都有同名的 Regis
 
 重現：`./gradlew test --tests '*GinPerformanceTest*' -PginPerfScaling=true`
 
+耗時會因機器而異，所以測試不以時間判定成敗，而是在工作量成長超過線性時失敗：
+每個 package 超過 60 步推導（目前約 43 步）、搜尋次數超過「package 數 × 3 + 10」、或依名稱掃描超過 5 次。
+CI 每次 push 都會跑完整的規模曲線，數字顯示在執行摘要中。
+
 ## 2. 結果
 
 ### 2.1 優化前後

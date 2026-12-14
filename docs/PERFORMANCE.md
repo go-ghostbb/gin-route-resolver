@@ -37,6 +37,11 @@ Three cases are measured at each size:
 
 To reproduce: `./gradlew test --tests '*GinPerformanceTest*' -PginPerfScaling=true`
 
+Timings depend on the machine, so the tests do not fail on time.
+They fail when the work grows faster than linear: more than 60 resolver steps per package
+(about 43 today), more than 3 searches per package plus 10, or more than 5 call-site name scans.
+CI runs the full series on every push and shows the numbers in the run summary.
+
 ## 2. Results
 
 ### 2.1 Before and after optimization

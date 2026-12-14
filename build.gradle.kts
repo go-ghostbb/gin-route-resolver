@@ -30,8 +30,8 @@ dependencies {
 kotlin {
     compilerOptions {
         // 實作平台的 interface 時，不要在我們的類別裡產生「轉呼叫介面預設方法」的轉接方法。
-        // 否則 Plugin Verifier 會把這些自動產生的方法當成「覆寫了平台 internal / experimental API」，
-        // Marketplace 審核會因此退件（例如 Search Everywhere 的 fetchWeightedElementsWithOperationDisposable）。
+        // 否則 Plugin Verifier 會把這些自動產生的方法當成「覆寫了平台 internal / experimental API」
+        // （例如 ToolWindowFactory 的 getAnchor / getIcon / manage），internal API 會被 Marketplace 審核退件。
         jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
     }
 }
