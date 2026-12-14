@@ -1,4 +1,6 @@
 import org.jetbrains.changelog.Changelog
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
@@ -49,7 +51,9 @@ tasks.runIde {
     jvmArgs("-Didea.is.internal=true", "-Xmx3g")
     // -PrunIdeProject=/path/to/go/project：沙盒 IDE 啟動時直接開該專案
     providers.gradleProperty("runIdeProject").orNull?.takeIf { it.isNotBlank() }?.let { args(it) }
-    // -PginSimulateFree=true：模擬沒有 Pro 授權，預覽免費版的畫面
+    // Marketplace 核准前拿不到授權，沙盒 IDE 預設模擬「有 Pro 授權」（只在 internal mode 有效，見 GinLicense）
+    systemProperty("gin.simulate.pro", "true")
+    // -PginSimulateFree=true：模擬沒有 Pro 授權，預覽免費版的畫面（優先於 gin.simulate.pro）
     systemProperty("gin.simulate.free", providers.gradleProperty("ginSimulateFree").getOrElse("false"))
 }
 
@@ -65,6 +69,19 @@ intellijPlatform {
                     Changelog.OutputType.HTML,
                 )
             }
+        }
+        // 付費外掛（freemium）：Marketplace 依 product code 管理授權；optional = 沒有授權也能用免費功能。
+        // 程式碼中的 product code 見 GinLicense.PRODUCT_CODE，兩者必須一致。
+        // 注意：Marketplace 核准付費申請之前，帶有 product-descriptor 的版本無法上傳。
+        productDescriptor {
+            code = providers.gradleProperty("pluginProductCode")
+            optional = true
+            // 這個主要版本第一次發佈的日期（yyyyMMdd）。發版時由 release.yml 依 tag 傳入 -PpluginReleaseDate；
+            // 本機建置沒有傳時用今天
+            releaseDate = providers.gradleProperty("pluginReleaseDate")
+                .orElse(provider { LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) })
+            // 主要版本號（major + minor），例如 1.0.0 → 10、1.2.3 → 12；必須至少兩位數且不以 0 開頭（0.x 版不能當付費外掛）；Marketplace 用它判斷授權涵蓋哪些版本
+            releaseVersion = provider { project.version.toString().split('.').take(2).joinToString("") }
         }
         ideaVersion {
             sinceBuild = providers.gradleProperty("pluginSinceBuild")
