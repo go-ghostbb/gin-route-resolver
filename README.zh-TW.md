@@ -39,8 +39,10 @@ func RegisterRoutes(g *gin.RouterGroup) {
 
 ## 安裝
 
-1. 下載外掛 ZIP，或自行建置（見[開發](#開發)）。
-2. 到 *Settings → Plugins → ⚙ → Install Plugin from Disk...* 選擇 ZIP。
+在 *Settings → Plugins → Marketplace* 搜尋 **Gin Route Resolver**。
+
+要手動安裝的話，從 [GitHub Releases](https://github.com/go-ghostbb/gin-route-resolver/releases) 下載 ZIP
+或自行建置（見[開發](#開發)），再到 *Settings → Plugins → ⚙ → Install Plugin from Disk...* 選擇 ZIP。
 
 需求：GoLand 2026.3 以上，或 IntelliJ IDEA Ultimate 2026.3 以上並安裝 Go plugin。
 
@@ -97,13 +99,42 @@ func RegisterRoutes(g *gin.RouterGroup) {
 | 測試 | 內容 |
 |---|---|
 | `GinRouteCollectorTest` | 整合測試：在真的 Go 專案上跑分析。`samples/gin-demo` 本身就是測試資料，註解裡寫的預期路徑都會被驗證 |
-| `GinPerformanceTest` | 產生 N 個 package 的合成專案，量測耗時，並驗證每條路由都推導完整 |
+| `GinPerformanceTest` | 產生 N 個 package 的合成專案，量測耗時，驗證每條路由都推導完整；推導步數或搜尋次數超過每個 package 的固定上限就失敗 |
 | `GinPathsTest` | 路徑接法的單元測試 |
 
 整合測試用 GOPATH 模式解析 import。
 `src/test/testData/goroot` 是假的 Go SDK，只有 `fmt`、`net/http`、`path`。
 `src/test/testData/gopath` 是 gin 的假套件，只有型別與方法簽章。
 範例用到新的 gin API 時，記得補到假套件裡。
+
+### 相容性檢查
+
+```bash
+# GoLand（有設定 platformLocalPath 就用本機的）
+./gradlew verifyPlugin -PplatformLocalPath="$HOME/Applications/GoLand.app"
+
+# 再加上 IntelliJ IDEA Ultimate（第一次會下載）
+./gradlew verifyPlugin -PverifyIdea=true -PplatformLocalPath="$HOME/Applications/GoLand.app"
+```
+
+要調低 `gradle.properties` 的 `pluginSinceBuild` 前，先用那個版本跑過 verifier。
+
+### CI 與發版
+
+GitHub Actions（`.github/workflows/`）：
+
+| Workflow | 觸發時機 | 內容 |
+|---|---|---|
+| `build.yml` | push 到 `main`、開 PR | 建置 ZIP、跑所有測試（含效能曲線）、驗證 GoLand 與 IntelliJ IDEA Ultimate |
+| `release.yml` | 推 `v*` tag | 確認 tag 與 `version` 一致、測試與驗證、發佈到 JetBrains Marketplace、建立 GitHub Release |
+
+發新版：
+
+1. 修改 `gradle.properties` 的 `version`，並把 `CHANGELOG.md` 的 `## [Unreleased]` 改成新版號。
+2. commit、push。
+3. `git tag v<version> && git push origin v<version>`
+
+發佈需要 Repository secret `PUBLISH_TOKEN`（JetBrains Marketplace 的 Token）。
 
 ### 架構
 
@@ -119,3 +150,7 @@ func RegisterRoutes(g *gin.RouterGroup) {
 | `hints/GinRouteInlayManager.kt`、`GinRouteInlayRenderer.kt`、`GinRouteInlayPopup.kt` | 行尾路由提示：自繪 inlay、滑鼠處理、點擊選單 |
 | `endpoints/` | 內建 Endpoints 與 URL 解析整合（選用相依 `com.intellij.microservices.ui`） |
 | `GinIcons.kt`、`ui/GinUi.kt`、`GinBundle.kt` | 圖示、共用介面工具、介面文字 |
+
+## 授權
+
+[Apache License 2.0](LICENSE)。Copyright 2026 ghostbb。

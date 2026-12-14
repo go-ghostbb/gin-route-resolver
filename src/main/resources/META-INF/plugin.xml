@@ -2,7 +2,7 @@
 <idea-plugin>
     <id>com.ghostbb.gin-route-resolver</id>
     <name>Gin Route Resolver</name>
-    <vendor>ghostbb</vendor>
+    <vendor email="me@ghostbb.com" url="https://github.com/go-ghostbb">ghostbb</vendor>
 
     <description><![CDATA[
     Lists every <a href="https://github.com/gin-gonic/gin">gin</a> route in your Go project with the real path it is served at,

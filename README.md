@@ -41,8 +41,11 @@ struct fields, interface methods and closures.
 
 ## Installation
 
-1. Download the plugin ZIP, or build it yourself (see [Development](#development)).
-2. Go to *Settings → Plugins → ⚙ → Install Plugin from Disk...* and select the ZIP.
+Search for **Gin Route Resolver** in *Settings → Plugins → Marketplace*.
+
+To install a build manually, download the ZIP from
+[GitHub Releases](https://github.com/go-ghostbb/gin-route-resolver/releases) or build it yourself
+(see [Development](#development)), then use *Settings → Plugins → ⚙ → Install Plugin from Disk...*.
 
 Requirements: GoLand 2026.3 or later, or IntelliJ IDEA Ultimate 2026.3 or later with the Go plugin.
 
@@ -100,13 +103,42 @@ After a code change, restart `runIde` to pick it up; dynamic plugin reload does 
 | Test | What it covers |
 |---|---|
 | `GinRouteCollectorTest` | Integration tests on a real Go project. `samples/gin-demo` is the test data: every expected path written in its comments is verified |
-| `GinPerformanceTest` | Generates a synthetic N-package project, measures the analysis time and checks that every route resolves completely |
+| `GinPerformanceTest` | Generates a synthetic N-package project, measures the analysis time, checks that every route resolves completely, and fails if resolver steps or searches exceed a fixed per-package budget |
 | `GinPathsTest` | Unit tests for path joining |
 
 The integration tests resolve imports in GOPATH mode.
 `src/test/testData/goroot` is a stub Go SDK containing only `fmt`, `net/http` and `path`.
 `src/test/testData/gopath` is a stub gin package with type and method signatures only.
 If the sample starts using a new gin API, add it to the stub.
+
+### Compatibility check
+
+```bash
+# GoLand (the local one when platformLocalPath is set)
+./gradlew verifyPlugin -PplatformLocalPath="$HOME/Applications/GoLand.app"
+
+# Also IntelliJ IDEA Ultimate (downloaded on first use)
+./gradlew verifyPlugin -PverifyIdea=true -PplatformLocalPath="$HOME/Applications/GoLand.app"
+```
+
+Before lowering `pluginSinceBuild` in `gradle.properties`, run the verifier against that version.
+
+### CI and releases
+
+GitHub Actions (`.github/workflows/`):
+
+| Workflow | When | What |
+|---|---|---|
+| `build.yml` | Push to `main`, pull requests | Builds the ZIP, runs all tests including the performance series, verifies against GoLand and IntelliJ IDEA Ultimate |
+| `release.yml` | Push of a `v*` tag | Checks the tag matches `version`, tests and verifies, publishes to JetBrains Marketplace, creates a GitHub Release |
+
+To release a new version:
+
+1. Update `version` in `gradle.properties` and rename `## [Unreleased]` in `CHANGELOG.md` to the new version.
+2. Commit and push.
+3. `git tag v<version> && git push origin v<version>`
+
+Publishing needs the `PUBLISH_TOKEN` repository secret (a JetBrains Marketplace token).
 
 ### Architecture
 
@@ -122,3 +154,7 @@ The UI packages only read from `GinRouteService`. The `analysis` package has no 
 | `hints/GinRouteInlayManager.kt`, `GinRouteInlayRenderer.kt`, `GinRouteInlayPopup.kt` | Inline hints: custom-drawn inlay, mouse handling and click menu |
 | `endpoints/` | Built-in Endpoints and URL resolver integration (optional dependency on `com.intellij.microservices.ui`) |
 | `GinIcons.kt`, `ui/GinUi.kt`, `GinBundle.kt` | Icons, shared UI helpers, UI strings |
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 ghostbb.
