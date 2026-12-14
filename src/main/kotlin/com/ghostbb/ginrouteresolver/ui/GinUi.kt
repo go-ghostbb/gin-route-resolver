@@ -1,7 +1,10 @@
 package com.ghostbb.ginrouteresolver.ui
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.ui.JBColor
@@ -33,8 +36,28 @@ object GinUi {
      * 若該段程式碼已被刪除，`pointer.element` 會是 null，這時就什麼都不做。
      */
     fun navigate(project: Project, pointer: SmartPsiElementPointer<out PsiElement>?) {
-        val element = pointer?.element ?: return
-        val file = element.containingFile?.virtualFile ?: return
-        OpenFileDescriptor(project, file, element.textOffset).navigate(true)
+        if (pointer == null) return
+        open(project, readAction { pointer.element?.let(::location) })
     }
+
+    /** 同上，直接給元素（例如背景解析出的定義）。 */
+    fun navigate(project: Project, element: PsiElement?) {
+        if (element == null) return
+        open(project, readAction { location(element) })
+    }
+
+    // 讀 PSI（檔案、位置）必須在 read action 中；UI 執行緒也不例外。開檔跳轉則要在 read action 之外做。
+    private fun location(element: PsiElement): Pair<VirtualFile, Int>? {
+        if (!element.isValid) return null
+        val file = element.containingFile?.virtualFile ?: return null
+        return file to element.textOffset
+    }
+
+    private fun open(project: Project, location: Pair<VirtualFile, Int>?) {
+        val (file, offset) = location ?: return
+        OpenFileDescriptor(project, file, offset).navigate(true)
+    }
+
+    private fun <T> readAction(compute: () -> T): T =
+        ApplicationManager.getApplication().runReadAction(Computable { compute() })
 }

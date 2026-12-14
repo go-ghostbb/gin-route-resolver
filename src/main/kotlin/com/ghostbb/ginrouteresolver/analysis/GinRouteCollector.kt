@@ -11,6 +11,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
+import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.PsiSearchHelper
@@ -112,8 +113,10 @@ class GinRouteCollector(private val project: Project) {
             if (name in GinPsi.STATIC_DIR_FUNCS) it.copy(value = GinPaths.join(it.value, "/*filepath")) else it
         }
 
-        // handler 是最後一個參數（前面的是 middleware）
+        // handler 是最後一個參數，路徑與 handler 之間的是這條路由自己的 middleware（Static 系列沒有 handler）
+        val isStatic = name in GinPsi.STATIC_DIR_FUNCS || name in GinPsi.STATIC_FILE_FUNCS
         val handlerExpr = if (args.size > pathIndex + 1) args.last() else null
+        val routeMiddlewares = if (isStatic) emptyList() else args.drop(pathIndex + 1).dropLast(1).map { GinResolver.middleware(it) }
         val handlerText = handlerText(name, handlerExpr)
         val handlerTarget: PsiElement? = when (handlerExpr) {
             is GoReferenceExpression -> handlerExpr.resolve() ?: handlerExpr // 能 resolve 就指向宣告
@@ -124,6 +127,12 @@ class GinRouteCollector(private val project: Project) {
         val callPointer = pointers.createSmartPsiElementPointer(call)
         val pathPointer = pathArg?.let { pointers.createSmartPsiElementPointer(it) }
         val handlerPointer = handlerTarget?.let { pointers.createSmartPsiElementPointer(it) }
+
+        // middleware 的位置：同一個運算式在多條路由間共用同一個指標
+        val middlewarePointers = HashMap<GoExpression, SmartPsiElementPointer<GoExpression>>()
+        fun sourcesOf(list: List<GinMiddleware>) = list.map { m ->
+            m.expression?.let { e -> middlewarePointers.getOrPut(e) { pointers.createSmartPsiElementPointer(e) } }
+        }
 
         // 前綴 × 路徑 × method 的所有組合，以 (method, path) 去重
         val result = LinkedHashMap<Pair<String, String>, GinRoute>()
@@ -140,6 +149,8 @@ class GinRouteCollector(private val project: Project) {
                     handler = handlerPointer,
                     file = vf,
                     line = line,
+                    middlewares = (prefix.middlewares + routeMiddlewares).map { it.name },
+                    middlewareSources = sourcesOf(prefix.middlewares + routeMiddlewares),
                 )
             }
         }

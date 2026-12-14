@@ -86,3 +86,5 @@ func (engine *Engine) Use(middleware ...HandlerFunc) IRoutes { return engine }
 func (engine *Engine) Run(addr ...string) (err error) { return nil }
 
 func Logger() HandlerFunc { return nil }
+
+func Recovery() HandlerFunc { return nil }

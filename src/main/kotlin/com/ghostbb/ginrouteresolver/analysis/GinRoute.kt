@@ -37,6 +37,16 @@ data class GinRoute(
     val file: VirtualFile,
     /** 註冊呼叫所在的行（從 0 開始算）。 */
     val line: Int,
+    /**
+     * 實際執行順序的完整 middleware 清單：engine（`gin.Default()` 自帶的、`r.Use`）→ 各層 group
+     * （`Group(path, mw...)`、`g.Use`）→ 路由本身的（`g.GET(path, mw..., handler)`）。
+     */
+    val middlewares: List<String> = emptyList(),
+    /**
+     * 與 [middlewares] 一一對應的原始碼位置（跳轉用，見 [GinMiddlewareTargets]）：
+     * `r.Use(auth())` 的 `auth()`；`gin.Default()` 自帶的則指向 `gin.Default()` 呼叫。
+     */
+    val middlewareSources: List<SmartPsiElementPointer<GoExpression>?> = emptyList(),
 ) {
     /** 顯示用的位置，例如 `routes.go:12`（行號從 1 開始）。 */
     val location: String get() = "${file.name}:${line + 1}"

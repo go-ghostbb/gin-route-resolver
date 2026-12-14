@@ -7,6 +7,8 @@ import com.ghostbb.ginrouteresolver.analysis.GinRouteIndex
 import com.ghostbb.ginrouteresolver.analysis.GinRouteService
 import com.ghostbb.ginrouteresolver.analysis.HttpMethodOrder
 import com.ghostbb.ginrouteresolver.hints.GinRouteInlayManager
+import com.ghostbb.ginrouteresolver.http.GinHttpGenerator
+import com.ghostbb.ginrouteresolver.licensing.GinLicense
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
@@ -25,6 +27,7 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.ui.ColoredTableCellRenderer
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.JBColor
+import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SearchTextField
@@ -56,10 +59,12 @@ import javax.swing.table.TableRowSorter
  * 右側「Gin Routes」工具視窗的內容：
  *
  *   [⟳][📋][→][👁] [ 搜尋框............ ]  42 routes
- *   ┌────────┬──────────────────────┬──────────────┬──────────────┐
- *   │ Method │ Path                 │ Handler      │ Location     │
- *   ├────────┼──────────────────────┼──────────────┼──────────────┤
- *   │ GET    │ /api/v1/users/:id    │ h.GetUser    │ routes.go:12 │
+ *   ┌────────┬────────────────────────┬──────────────┐┃ GET /api/v1/users/:id
+ *   │ Method │ Path                   │ Location     │┃  1  gin.Logger()
+ *   ├────────┼────────────────────────┼──────────────┤┃  2  auth()
+ *   │ GET    │ /api/v1/users/:id      │ routes.go:12 │┃  ▸  h.GetUser
+ *
+ * handler 與 middleware 顯示在右側的詳細面板（[GinRouteDetailsPanel]），表格只留識別路由需要的欄位。
  *
  * 更新時機：
  *   - Go 程式碼有變動 → 等 1.5 秒沒有新變動再重算（debounce，避免每打一個字就重算）
@@ -76,6 +81,7 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
     private val sorter = TableRowSorter(model)
     private val search = SearchTextField(false)
     private val status = JBLabel()
+    private val details = GinRouteDetailsPanel(project)
 
     /** 延遲執行器；在 UI 執行緒執行，因為裡面要讀 Swing 的 isShowing。 */
     private val refreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, this)
@@ -90,7 +96,12 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         setupTable()
         setupSearch()
         setupToolbar()
-        setContent(ScrollPaneFactory.createScrollPane(table))
+        // 左：路由表格；右：選取路由的 middleware 詳細（比例會記住）
+        val splitter = OnePixelSplitter(false, SPLITTER_PROPORTION_KEY, 0.75f).apply {
+            firstComponent = ScrollPaneFactory.createScrollPane(table)
+            secondComponent = details
+        }
+        setContent(splitter)
         subscribeToChanges()
         refresh()
     }
@@ -101,24 +112,27 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         table.rowSorter = sorter
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
         table.setShowGrid(false)
-        table.autoResizeMode = JTable.AUTO_RESIZE_LAST_COLUMN
+        // 欄寬：Method 固定窄欄，Path 與 Location 依比例填滿；使用者拖曳調整時其他欄跟著縮放
+        table.autoResizeMode = JTable.AUTO_RESIZE_ALL_COLUMNS
         table.emptyText.text = GinBundle.message("toolwindow.empty")
 
         // 點 Method 欄標題排序時，用 GET → POST → PUT ... 的順序而不是字母順序
         sorter.setComparator(COL_METHOD, HttpMethodOrder.comparator)
         sorter.sortKeys = listOf(RowSorter.SortKey(COL_PATH, SortOrder.ASCENDING))
 
+        table.columnModel.getColumn(COL_PATH).preferredWidth = JBUI.scale(PATH_COLUMN_WIDTH)
+        table.columnModel.getColumn(COL_LOCATION).preferredWidth = JBUI.scale(LOCATION_COLUMN_WIDTH)
         table.columnModel.getColumn(COL_METHOD).apply {
             preferredWidth = JBUI.scale(70)
             maxWidth = JBUI.scale(90)
             cellRenderer = MethodRenderer()
         }
-        table.columnModel.getColumn(COL_PATH).apply {
-            preferredWidth = JBUI.scale(380)
-            cellRenderer = PathRenderer()
+        table.columnModel.getColumn(COL_PATH).cellRenderer = PathRenderer()
+
+        // 選取變動 → 更新右側詳細面板
+        table.selectionModel.addListSelectionListener { e ->
+            if (!e.valueIsAdjusting) details.showRoute(selectedRoute())
         }
-        table.columnModel.getColumn(COL_HANDLER).preferredWidth = JBUI.scale(260)
-        table.columnModel.getColumn(COL_LOCATION).preferredWidth = JBUI.scale(160)
 
         // 雙擊或按 Enter → 跳到註冊路由的那一行
         table.addMouseListener(object : MouseAdapter() {
@@ -140,7 +154,7 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         // 右鍵選單
         PopupHandler.installPopupMenu(
             table,
-            DefaultActionGroup(GoToRegistrationAction(), GoToHandlerAction(), CopyPathAction()),
+            DefaultActionGroup(GoToRegistrationAction(), GoToHandlerAction(), CopyPathAction(), OpenHttpAction()),
             "GinRoutesPopup",
         )
     }
@@ -153,7 +167,9 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
     }
 
     private fun setupToolbar() {
-        val actions = DefaultActionGroup(RefreshAction(), CopyPathAction(), GoToHandlerAction(), ToggleInlayAction())
+        val actions = DefaultActionGroup(
+            RefreshAction(), CopyPathAction(), GoToHandlerAction(), GenerateHttpAction(), ToggleInlayAction(),
+        )
         val toolbar = ActionManager.getInstance().createActionToolbar("GinRoutesToolbar", actions, true)
         toolbar.targetComponent = table
 
@@ -222,9 +238,9 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         applyFilter()
         if (selected == null) return
         val modelIndex = routes.indexOfFirst { it.method == selected.method && it.path == selected.path }
-        if (modelIndex < 0) return
-        val viewIndex = table.convertRowIndexToView(modelIndex)
+        val viewIndex = if (modelIndex < 0) -1 else table.convertRowIndexToView(modelIndex)
         if (viewIndex >= 0) table.selectionModel.setSelectionInterval(viewIndex, viewIndex)
+        details.showRoute(selectedRoute()) // 換上新資料（例如 middleware 改了）也要更新詳細面板
     }
 
     /** 由外部（行尾提示選單的「Show in Gin Routes」）呼叫：用路徑過濾並選取第一筆。 */
@@ -243,7 +259,9 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         sorter.rowFilter = if (words.isEmpty()) null else object : RowFilter<RoutesTableModel, Int>() {
             override fun include(entry: Entry<out RoutesTableModel, out Int>): Boolean {
                 val r = model.routes[entry.identifier]
-                val haystack = "${r.method} ${r.path} ${r.handlerText} ${r.location}".lowercase()
+                // middleware 也能搜（例如輸入 auth 找出所有經過驗證的路由）；Pro 功能
+                val middlewares = if (GinLicense.isPro()) r.middlewares.joinToString(" ") else ""
+                val haystack = "${r.method} ${r.path} ${r.handlerText} $middlewares ${r.location}".lowercase()
                 return words.all { haystack.contains(it) }
             }
         }
@@ -304,6 +322,29 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         override fun actionPerformed(e: AnActionEvent) = GinUi.navigate(project, selectedRoute()?.handler)
     }
 
+    /** 為選取的路由產生 .http 請求並開啟（Pro）。 */
+    private inner class OpenHttpAction : RouteAction(GinBundle.message("action.http.selected"), AllIcons.Actions.Execute) {
+        override fun actionPerformed(e: AnActionEvent) {
+            val route = selectedRoute() ?: return
+            GinHttpGenerator.open(project, listOf(route))
+        }
+    }
+
+    /** 為目前列表中顯示的所有路由（套用搜尋過濾後）產生 .http 請求（Pro）。 */
+    private inner class GenerateHttpAction : DumbAwareAction(
+        GinBundle.message("action.http.all"), null, AllIcons.Actions.Execute,
+    ) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = table.rowCount > 0
+        }
+
+        override fun actionPerformed(e: AnActionEvent) {
+            val shown = (0 until table.rowCount).mapNotNull { model.routes.getOrNull(table.convertRowIndexToModel(it)) }
+            GinHttpGenerator.open(project, shown)
+        }
+    }
+
     private inner class GoToRegistrationAction :
         RouteAction(GinBundle.message("action.goto.registration"), AllIcons.Actions.EditSource) {
         override fun actionPerformed(e: AnActionEvent) = GinUi.navigate(project, selectedRoute()?.registration)
@@ -322,12 +363,11 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         }
 
         override fun getRowCount() = routes.size
-        override fun getColumnCount() = 4
+        override fun getColumnCount() = 3
 
         override fun getColumnName(column: Int): String = when (column) {
             COL_METHOD -> GinBundle.message("column.method")
             COL_PATH -> GinBundle.message("column.path")
-            COL_HANDLER -> GinBundle.message("column.handler")
             else -> GinBundle.message("column.location")
         }
 
@@ -336,7 +376,6 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
             return when (columnIndex) {
                 COL_METHOD -> r.method
                 COL_PATH -> r.path
-                COL_HANDLER -> r.handlerText
                 else -> r.location
             }
         }
@@ -376,10 +415,14 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
     companion object {
         private const val COL_METHOD = 0
         private const val COL_PATH = 1
-        private const val COL_HANDLER = 2
-        private const val COL_LOCATION = 3
+        private const val COL_LOCATION = 2
+
 
         private const val REFRESH_DELAY_MS = 1500
+        // Path 佔大部分寬度，Location 次之（AUTO_RESIZE_ALL_COLUMNS 會依比例填滿）
+        private const val PATH_COLUMN_WIDTH = 400
+        private const val LOCATION_COLUMN_WIDTH = 200
+        private const val SPLITTER_PROPORTION_KEY = "GinRoutes.details.proportion"
         private val WHITESPACE = Regex("\\s+")
 
         private val PARAM_ATTRS = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor(0x871094, 0xC77DBB))

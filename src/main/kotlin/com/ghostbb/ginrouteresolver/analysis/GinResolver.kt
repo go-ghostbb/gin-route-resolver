@@ -45,8 +45,13 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *
  * @property value 字串值，例如 `/api/v1`
  * @property complete false 代表值裡含有推導不出來的 `{...}` 佔位
+ * @property middlewares 只用於 router 前綴：到這個 group 為止套用的 middleware（依執行順序），
+ *   例如 `gin.Default()` → `[gin.Logger(), gin.Recovery()]`。路徑字串一律是空清單。
  */
-data class Resolved(val value: String, val complete: Boolean)
+data class Resolved(val value: String, val complete: Boolean, val middlewares: List<GinMiddleware> = emptyList()) {
+    /** 在後面接上更多 middleware。 */
+    fun withMiddlewares(more: List<GinMiddleware>): Resolved = if (more.isEmpty()) this else copy(middlewares = middlewares + more)
+}
 
 /**
  * 呼叫上下文（call context）。
@@ -96,6 +101,13 @@ class GinResolver(private val project: Project) {
     private val varValuesMemo = HashMap<PsiElement, List<Pair<GoExpression, Int>>>()
     private val fieldValuesMemo = HashMap<PsiElement, List<GoExpression>>()
     private val inProgress = HashSet<PsiElement>()
+
+    /** Engine 的 middleware（見 [engineMiddlewares]）與其循環偵測。 */
+    private val engineMemo = HashMap<PsiElement, List<GinMiddleware>>()
+    private val engineInProgress = HashSet<PsiElement>()
+
+    /** 每個函式（或檔案）內所有 gin 的 `x.Use(...)` 呼叫，連同 x resolve 到的宣告（見 [usesBefore]）。 */
+    private val useCallsMemo = HashMap<PsiElement, List<Pair<GoCallExpr, PsiElement?>>>()
     private var steps = 0
 
     /** Find Usages 的結果快取（見 [searchReferences]）。 */
@@ -133,8 +145,10 @@ class GinResolver(private val project: Project) {
         if (depth > MAX_DEPTH || ++steps > MAX_STEPS) return UNKNOWN_PREFIX
         ProgressManager.checkCanceled() // 讓 IDE 能隨時中斷這次計算
 
-        // 捷徑：*gin.Engine 的 base path 永遠是 "/"，不管它從哪裡來都不用再追
-        if (GinPsi.receiverKind(e) == GinPsi.ReceiverKind.ENGINE) return ROOT_PREFIX
+        // 捷徑：*gin.Engine 的 base path 永遠是 "/"，不用再追前綴；只另外找出它的 middleware
+        if (GinPsi.receiverKind(e) == GinPsi.ReceiverKind.ENGINE) {
+            return listOf(Resolved(GinPaths.ROOT, true, engineMiddlewares(e, env, depth)))
+        }
 
         // 有上下文時，結果取決於上下文，不能 memo
         if (env != null) return normalize(computePrefixes(e, env, depth), UNKNOWN_PREFIX)
@@ -165,15 +179,21 @@ class GinResolver(private val project: Project) {
         if (ref != null && GinPsi.isGin(target)) {
             val receiver = ref.qualifier as? GoExpression
             return when (ref.identifier.text) {
-                // x.Group("/v1") → x 的前綴 + "/v1"（兩邊都可能有多個值，做排列組合）
+                // x.Group("/v1", mw...) → x 的前綴 + "/v1"（兩邊都可能有多個值，做排列組合），
+                // middleware 則是 x 的 middleware 再接上 Group 第 2 個之後的參數
                 "Group" -> {
+                    val args = call.argumentList.expressionList
                     val base = prefixes(receiver, env, depth + 1)
-                    val rel = strings(call.argumentList.expressionList.firstOrNull(), env, depth + 1)
-                    combine(base, rel) { b, r -> GinPaths.join(b, r) }
+                    val rel = strings(args.firstOrNull(), env, depth + 1)
+                    val groupMiddlewares = args.drop(1).map { middleware(it) }
+                    combine(base, rel) { b, r -> GinPaths.join(b, r) }.map { it.withMiddlewares(groupMiddlewares) }
                 }
                 // gin.Default() / gin.New()
-                in GinPsi.ENGINE_FACTORIES -> ROOT_PREFIX
-                // x.Use(mw) 或 x.GET(...) 的回傳值仍是 x 這個 group
+                in GinPsi.ENGINE_FACTORIES -> listOf(Resolved(GinPaths.ROOT, true, engineFactoryMiddlewares(ref.identifier.text, call)))
+                // x.Use(mw) 的回傳值仍是 x 這個 group，並多了 mw
+                "Use" -> prefixes(receiver, env, depth + 1)
+                    .map { r -> r.withMiddlewares(call.argumentList.expressionList.map { middleware(it) }) }
+                // x.GET(...) 的回傳值仍是 x 這個 group
                 in GinPsi.CHAINABLE_FUNCS -> prefixes(receiver, env, depth + 1)
                 else -> fallbackPrefix(call)
             }
@@ -189,16 +209,19 @@ class GinResolver(private val project: Project) {
     private fun prefixOfReference(ref: GoReferenceExpression, env: CallEnv?, depth: Int): List<Resolved> {
         return when (val target = ref.resolve()) {
             // 函式參數：例如 func Register(g *gin.RouterGroup) 裡的 g
+            // 參數與變數：之前在同一個函式內對它呼叫過的 g.Use(mw) 也要算進 middleware
             is GoParamDefinition -> {
                 val args = argumentsFor(target, env)
-                if (args.isEmpty()) fallbackPrefix(ref)
-                else args.flatMap { (arg, argEnv) -> prefixes(arg, argEnv, depth + 1) }
+                val uses = usesBefore(target, ref)
+                if (args.isEmpty()) fallbackPrefix(ref).map { it.withMiddlewares(uses) }
+                else args.flatMap { (arg, argEnv) -> prefixes(arg, argEnv, depth + 1) }.map { it.withMiddlewares(uses) }
             }
             // 變數：例如 v1 := api.Group("/v1")
             is GoVarDefinition -> {
                 val values = varValues(target)
-                if (values.isEmpty()) fallbackPrefix(ref)
-                else values.flatMap { (value, index) -> valuePrefixes(value, index, env, depth) }
+                val uses = usesBefore(target, ref)
+                if (values.isEmpty()) fallbackPrefix(ref).map { it.withMiddlewares(uses) }
+                else values.flatMap { (value, index) -> valuePrefixes(value, index, env, depth) }.map { it.withMiddlewares(uses) }
             }
             // struct 欄位：例如 a.group
             is GoFieldDefinition -> when {
@@ -645,6 +668,104 @@ class GinResolver(private val project: Project) {
         }
     }
 
+    // ==================================================================== Middleware
+
+    /**
+     * Engine 的 middleware：`gin.Default()` 自帶 Logger、Recovery，`gin.New()` 沒有，
+     * 之後對 engine 變數呼叫的 `r.Use(mw)` 依順序接在後面。
+     *
+     * gin 的語意：`Group()` 建立時會「複製」當下 parent 的 middleware，
+     * 所以只算「在使用這個 engine 之前」呼叫的 Use（見 [usesBefore]）。
+     * engine 有多個來源時（少見）取第一個。
+     */
+    private fun engineMiddlewares(expr: GoExpression, env: CallEnv?, depth: Int): List<GinMiddleware> {
+        val e = expr.unwrapParentheses() ?: return emptyList()
+        if (depth > MAX_DEPTH) return emptyList()
+        if (env != null) return computeEngineMiddlewares(e, env, depth)
+        engineMemo[e]?.let { return it }
+        if (!engineInProgress.add(e)) return emptyList()
+        try {
+            return computeEngineMiddlewares(e, null, depth).also { engineMemo[e] = it }
+        } finally {
+            engineInProgress.remove(e)
+        }
+    }
+
+    private fun computeEngineMiddlewares(e: GoExpression, env: CallEnv?, depth: Int): List<GinMiddleware> = when (e) {
+        is GoCallExpr -> {
+            val ref = e.expression as? GoReferenceExpression
+            val target = ref?.resolve()
+            if (ref != null && GinPsi.isGin(target)) {
+                engineFactoryMiddlewares(ref.identifier.text, e)
+            } else {
+                // 自己寫的 func newEngine() *gin.Engine { r := gin.Default(); ...; return r }
+                followReturns(e, target, env, resultIndex = 0) { value, innerEnv ->
+                    listOf(Resolved(GinPaths.ROOT, true, engineMiddlewares(value, innerEnv, depth + 1)))
+                }?.firstOrNull()?.middlewares.orEmpty()
+            }
+        }
+        is GoReferenceExpression -> when (val target = e.resolve()) {
+            is GoVarDefinition -> {
+                val source = varValues(target).firstOrNull()
+                val base = if (source != null && source.second == 0) engineMiddlewares(source.first, env, depth + 1) else emptyList()
+                base + usesBefore(target, e)
+            }
+            is GoParamDefinition -> {
+                val source = argumentsFor(target, env).firstOrNull()
+                val base = source?.let { (arg, argEnv) -> engineMiddlewares(arg, argEnv, depth + 1) }.orEmpty()
+                base + usesBefore(target, e)
+            }
+            is GoFieldDefinition ->
+                if (GinPsi.isGin(target)) emptyList()
+                else fieldValues(target).firstOrNull()?.let { engineMiddlewares(it, null, depth + 1) }.orEmpty()
+            else -> emptyList()
+        }
+        is GoUnaryExpr -> e.expression?.let { engineMiddlewares(it, env, depth + 1) }.orEmpty()
+        else -> emptyList()
+    }
+
+    /** `gin.Default()` 自帶的 middleware；位置記為這個呼叫（跳轉時再到 gin 套件找定義）。 */
+    private fun engineFactoryMiddlewares(name: String, call: GoCallExpr): List<GinMiddleware> =
+        if (name == "Default") DEFAULT_ENGINE_MIDDLEWARES.map { GinMiddleware(it, call) } else emptyList()
+
+    /**
+     * 在 ref 之前、同一個函式內，對同一個變數 / 參數呼叫的 `x.Use(mw...)`（依出現順序）。
+     *
+     *     api := r.Group("/api")
+     *     api.Use(auth())          ← 算
+     *     api.GET("/me", h)        ← ref 是這裡的 api
+     *     api.Use(audit())         ← 不算（在 ref 之後）
+     *
+     * 只看程式碼的先後順序，不分析 if / for 等分支。
+     * 串接寫法 `api.Use(a).GET(...)` 由 prefixOfCall 的 "Use" 分支處理，這裡不會重複計算
+     * （那個 Use 呼叫的起點就是 ref 本身，不在 ref「之前」）。
+     */
+    private fun usesBefore(target: PsiElement, ref: GoReferenceExpression): List<GinMiddleware> {
+        val owner = PsiTreeUtil.getParentOfType(ref, GoSignatureOwner::class.java)
+        val scope: PsiElement = owner ?: ref.containingFile ?: return emptyList()
+        val calls = useCallsMemo.getOrPut(scope) {
+            PsiTreeUtil.findChildrenOfType(scope, GoCallExpr::class.java).mapNotNull { call ->
+                if (GinPsi.calleeName(call) != "Use") return@mapNotNull null
+                // 只要這個函式本身的呼叫，不含內部匿名函式裡的
+                if (PsiTreeUtil.getParentOfType(call, GoSignatureOwner::class.java) != owner) return@mapNotNull null
+                val callee = call.expression as GoReferenceExpression
+                if (!GinPsi.isGin(callee.resolve())) return@mapNotNull null
+                val qualifier = callee.qualifier as? GoReferenceExpression ?: return@mapNotNull null
+                call to qualifier.resolve()
+            }
+        }
+        if (calls.isEmpty()) return emptyList()
+        val offset = ref.textOffset
+        val manager = target.manager
+        val result = ArrayList<GinMiddleware>()
+        for ((call, useTarget) in calls) {
+            if (call.textOffset >= offset || useTarget == null) continue
+            if (useTarget != target && !manager.areElementsEquivalent(useTarget, target)) continue
+            call.argumentList.expressionList.mapTo(result) { middleware(it) }
+        }
+        return result
+    }
+
     // ==================================================================== 小工具
 
     /**
@@ -683,15 +804,17 @@ class GinResolver(private val project: Project) {
     /** 去除重複值（同值時保留「完整」的那個），並限制數量。 */
     private fun normalize(values: List<Resolved>, ifEmpty: List<Resolved>): List<Resolved> {
         if (values.isEmpty()) return ifEmpty
-        val byValue = LinkedHashMap<String, Resolved>()
+        // 同一個前綴、但 middleware 不同（例如從兩個 group 傳進來）時要分開保留
+        val byValue = LinkedHashMap<Pair<String, List<GinMiddleware>>, Resolved>() // GinMiddleware 只以名稱比較
         for (v in values) {
-            val old = byValue[v.value]
-            if (old == null || (!old.complete && v.complete)) byValue[v.value] = v
+            val key = v.value to v.middlewares
+            val old = byValue[key]
+            if (old == null || (!old.complete && v.complete)) byValue[key] = v
         }
         return byValue.values.take(MAX_RESULTS)
     }
 
-    /** 兩組可能值做排列組合，例如前綴 [/a, /b] × 路徑 [/x] → [/a/x, /b/x]。 */
+    /** 兩組可能值做排列組合，例如前綴 [/a, /b] × 路徑 [/x] → [/a/x, /b/x]；middleware 沿用左邊（前綴）的。 */
     private inline fun combine(
         left: List<Resolved>,
         right: List<Resolved>,
@@ -699,7 +822,7 @@ class GinResolver(private val project: Project) {
     ): List<Resolved> {
         val result = ArrayList<Resolved>()
         for (l in left) for (r in right) {
-            result += Resolved(op(l.value, r.value), l.complete && r.complete)
+            result += Resolved(op(l.value, r.value), l.complete && r.complete, l.middlewares)
             if (result.size >= MAX_RESULTS) return result
         }
         return result
@@ -720,6 +843,18 @@ class GinResolver(private val project: Project) {
         private val WHITESPACE = Regex("\\s+")
 
         val ROOT_PREFIX = listOf(Resolved(GinPaths.ROOT, true))
+
+        /** `gin.Default()` 自帶的 middleware。 */
+        val DEFAULT_ENGINE_MIDDLEWARES = listOf("gin.Logger()", "gin.Recovery()")
+
+        /** middleware 的顯示文字：原始碼去掉多餘空白，過長就截斷，例如 `middleware.Auth(cfg)`。 */
+        fun middlewareName(e: GoExpression): String {
+            val text = e.text.replace(WHITESPACE, " ")
+            return if (text.length > 60) text.take(57) + "..." else text
+        }
+        /** 運算式 → middleware（顯示文字 + 位置）。 */
+        fun middleware(e: GoExpression) = GinMiddleware(middlewareName(e), e)
+
         val UNKNOWN_PREFIX = listOf(Resolved("/" + GinPaths.UNKNOWN_SEGMENT, false))
     }
 }
