@@ -72,6 +72,7 @@ internal class GinRouteDetailsPanel(private val project: Project) : JPanel(Borde
                 }
             }
         })
+        GinUi.selectOnRightClick(list) // 右鍵作用在游標底下那一列
         PopupHandler.installPopupMenu(
             list,
             DefaultActionGroup(GoToDefinitionAction(), GoToRegistrationAction()),

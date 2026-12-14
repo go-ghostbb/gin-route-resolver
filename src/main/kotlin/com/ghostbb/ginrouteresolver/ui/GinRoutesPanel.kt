@@ -152,6 +152,7 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         })
 
         // 右鍵選單
+        GinUi.selectOnRightClick(table) // 右鍵作用在游標底下那一列
         PopupHandler.installPopupMenu(
             table,
             DefaultActionGroup(GoToRegistrationAction(), GoToHandlerAction(), CopyPathAction(), OpenHttpAction()),

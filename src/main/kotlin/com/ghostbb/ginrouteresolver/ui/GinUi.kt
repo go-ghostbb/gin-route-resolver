@@ -8,6 +8,11 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.ui.JBColor
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.JList
+import javax.swing.JTable
+import javax.swing.SwingUtilities
 
 /**
  * 各個介面（工具視窗、Endpoints、行尾提示選單）共用的小工具，
@@ -60,4 +65,34 @@ object GinUi {
 
     private fun <T> readAction(compute: () -> T): T =
         ApplicationManager.getApplication().runReadAction(Computable { compute() })
+
+    // ------------------------------------------------------------ 右鍵選取
+    // Swing 的清單與表格只在左鍵時改變選取，右鍵選單會作用在「上次左鍵選的那一列」。
+    // 這兩個函式讓右鍵（含 macOS 的 Ctrl+點擊）先選取游標底下那一列，再彈出選單；
+    // 必須在 PopupHandler.installPopupMenu 之前呼叫，監聽器才會先於選單執行。
+
+    fun selectOnRightClick(list: JList<*>) {
+        list.addMouseListener(object : MouseAdapter() {
+            override fun mousePressed(e: MouseEvent) {
+                if (!isRightClick(e)) return
+                val index = list.locationToIndex(e.point)
+                // locationToIndex 在空白處會回傳最後一列，要確認游標真的在那一列上
+                if (index >= 0 && list.getCellBounds(index, index)?.contains(e.point) == true) {
+                    list.selectedIndex = index
+                }
+            }
+        })
+    }
+
+    fun selectOnRightClick(table: JTable) {
+        table.addMouseListener(object : MouseAdapter() {
+            override fun mousePressed(e: MouseEvent) {
+                if (!isRightClick(e)) return
+                val row = table.rowAtPoint(e.point)
+                if (row >= 0) table.setRowSelectionInterval(row, row)
+            }
+        })
+    }
+
+    private fun isRightClick(e: MouseEvent) = e.isPopupTrigger || SwingUtilities.isRightMouseButton(e)
 }
