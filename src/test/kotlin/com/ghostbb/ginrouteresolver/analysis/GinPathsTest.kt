@@ -33,4 +33,21 @@ class GinPathsTest {
         assertEquals("/a/b", GinPaths.clean("/a//b/./"))
         assertEquals(".", GinPaths.clean(""))
     }
+
+    @Test
+    fun placeholders() {
+        assertEquals("API_PREFIX", GinPaths.placeholderName("os.Getenv(\"API_PREFIX\")"))
+        assertEquals("cfg_Prefix", GinPaths.placeholderName("cfg.Prefix"))
+        assertEquals("prefix", GinPaths.placeholderName("?"))
+        // 佔位前後的文字保留
+        assertEquals("v{{apiVersion}}", GinPaths.replacePlaceholders("v{apiVersion}") { "{{$it}}" })
+        assertEquals(
+            listOf(GinPaths.Part.Text("v"), GinPaths.Part.Name("apiVersion")),
+            GinPaths.splitPlaceholders("v{apiVersion}"),
+        )
+        assertEquals(false, GinPaths.isUnknownSegment("users"))
+        // 佔位內不可含 / { }，否則切段會出錯
+        assertEquals("strings.TrimSuffix(base, \"∕\")", GinPaths.placeholderSafe("strings.TrimSuffix(base, \"/\")"))
+        assertEquals("X_Request_ID", GinPaths.variableName("X-Request-ID"))
+    }
 }

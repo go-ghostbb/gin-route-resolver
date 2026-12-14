@@ -26,6 +26,7 @@ import com.goide.psi.GoStringLiteral
 import com.goide.psi.GoUnaryExpr
 import com.goide.psi.GoVarDefinition
 import com.goide.psi.GoVarSpec
+import com.goide.sdk.GoSdkUtil
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
@@ -333,6 +334,11 @@ class GinResolver(private val project: Project) {
             }
         }
 
+        // Go SDK 的函式（例如 os.Getenv）不追：它們的 return 是內部實作（syscall 的 s[i+1:]），
+        // 不是路徑；以呼叫本身當佔位：{os.Getenv("API_PREFIX")}。
+        // 外部 module（例如公司共用的 func APIPrefix() string { return "/api" }）照常追。
+        if (target is GoFunctionOrMethodDeclaration && isInGoSdk(target)) return placeholder(call)
+
         // 其他函式：追進去看 return 什麼
         return followReturns(call, target, env, resultIndex = 0) { value, innerEnv ->
             strings(value, innerEnv, depth + 1)
@@ -360,6 +366,11 @@ class GinResolver(private val project: Project) {
             }
         }
         return listOf(Resolved(result, complete))
+    }
+
+    private fun isInGoSdk(element: PsiElement): Boolean {
+        val file = element.containingFile ?: return false
+        return GinPsi.safely { GoSdkUtil.isInSdk(file) } ?: false
     }
 
     // ==================================================================== 資料流
@@ -798,6 +809,7 @@ class GinResolver(private val project: Project) {
     /** 推導不出來的值：用 `{原始碼}` 佔位，過長就截斷。 */
     private fun placeholder(e: GoExpression): List<Resolved> {
         val text = e.text.replace(WHITESPACE, " ").let { if (it.length > 40) it.take(37) + "..." else it }
+            .let(GinPaths::placeholderSafe)
         return listOf(Resolved("{$text}", false))
     }
 

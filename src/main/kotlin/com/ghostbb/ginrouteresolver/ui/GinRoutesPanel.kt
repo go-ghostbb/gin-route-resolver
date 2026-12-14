@@ -433,10 +433,7 @@ class GinRoutesPanel(private val project: Project) : SimpleToolWindowPanel(true,
         private val WHITESPACE = Regex("\\s+")
 
         private val PARAM_ATTRS = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor(0x871094, 0xC77DBB))
-        private val UNKNOWN_ATTRS = SimpleTextAttributes(
-            SimpleTextAttributes.STYLE_ITALIC or SimpleTextAttributes.STYLE_WAVED,
-            JBColor.GRAY,
-            JBColor.ORANGE,
-        )
+        // 推導不出來的段落只用灰色標示：斜體 + 波浪底線在表格中寬度算不準，會多出空白、底線也畫得比文字長
+        private val UNKNOWN_ATTRS = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor.GRAY)
     }
 }

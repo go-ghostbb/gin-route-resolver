@@ -1,5 +1,6 @@
 package com.ghostbb.ginrouteresolver.endpoints
 
+import com.ghostbb.ginrouteresolver.analysis.GinPaths
 import com.ghostbb.ginrouteresolver.http.GinHttpRequestBuilder
 import com.ghostbb.ginrouteresolver.http.JsonText
 import com.ghostbb.ginrouteresolver.http.SwagDoc
@@ -42,6 +43,14 @@ object GinOasBuilder {
         // 路徑參數：以實際路徑為準，說明與型別取自 @Param ... path
         val docByName = doc.params.associateBy { it.name }
         for (segment in path.split('/')) {
+            if (GinPaths.isUnknownSegment(segment)) { // 推導不出來的前綴，同樣當路徑參數
+                for (part in GinPaths.splitPlaceholders(segment)) {
+                    if (part is GinPaths.Part.Name && params.none { it.name == part.name }) {
+                        params += parameter(part.name, OasParameterIn.PATH, segment, true, primitiveSchema("string", null))
+                    }
+                }
+                continue
+            }
             if (!segment.startsWith(":") && !segment.startsWith("*")) continue
             val name = segment.drop(1)
             val p = docByName[name]?.takeIf { it.location.equals("path", ignoreCase = true) }
@@ -74,7 +83,11 @@ object GinOasBuilder {
             emptyList(),
         )
         val oasPath = path.split('/').joinToString("/") { segment ->
-            if (segment.startsWith(":") || segment.startsWith("*")) "{${segment.drop(1)}}" else segment
+            when {
+                segment.startsWith(":") || segment.startsWith("*") -> "{${segment.drop(1)}}"
+                GinPaths.isUnknownSegment(segment) -> GinPaths.replacePlaceholders(segment) { "{$it}" }
+                else -> segment
+            }
         }
         return OpenApiSpecification(listOf(OasEndpointPath(oasPath, doc.summary, listOf(operation))), OasComponents(emptyMap()), emptyList())
     }

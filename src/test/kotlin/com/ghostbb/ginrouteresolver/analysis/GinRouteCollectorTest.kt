@@ -169,4 +169,33 @@ class GinRouteCollectorTest : GinFixtureTestCase() {
         )
         assertEquals(sortedSetOf("GET /gin"), analyse().signatures())
     }
+
+    /** 外部 module 的函式照常推導；Go SDK 的函式（os.Getenv）不追，以呼叫本身佔位。 */
+    fun testLibraryFunctionsAreFollowedButSdkFunctionsAreNot() {
+        setUpProject("example.com/app")
+        addGoFile(
+            "main.go",
+            """
+            package main
+
+            import (
+                "os"
+
+                "example.com/sharedlib"
+                "github.com/gin-gonic/gin"
+            )
+
+            func main() {
+                r := gin.New()
+                r.Group(sharedlib.APIPrefix()).GET("/users", nil)
+                r.Group(os.Getenv("BASE")).GET("/env", nil)
+                r.Group("/v" + os.Getenv("VER")).GET("/mixed", nil)
+            }
+            """,
+        )
+        assertEquals(
+            sortedSetOf("GET /lib/users", "GET /{os.Getenv(\"BASE\")}/env", "GET /v{os.Getenv(\"VER\")}/mixed"),
+            analyse().signatures(),
+        )
+    }
 }

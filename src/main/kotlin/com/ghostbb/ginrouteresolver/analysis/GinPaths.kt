@@ -54,4 +54,56 @@ object GinPaths {
             else -> body
         }
     }
+
+    private val STRING_LITERAL = Regex("[\"`]([^\"`]+)[\"`]")
+    private val NON_WORD = Regex("\\W+")
+    private val PLACEHOLDER = Regex("\\{([^{}]*)}")
+
+    /**
+     * 佔位內的原始碼不可含 `/`、`{`、`}`：否則路徑切段（split('/')）與佔位辨識會出錯。
+     * 換成外觀相近的字元，顯示時仍看得懂，例如 `strings.TrimSuffix(base, "∕")`。
+     */
+    fun placeholderSafe(source: String): String =
+        source.replace('/', '∕').replace('{', '｛').replace('}', '｝')
+
+    /** 路徑段是否含有推導不出來的部分，例如 `{os.Getenv("API_PREFIX")}`、`v{version}`。 */
+    fun isUnknownSegment(segment: String): Boolean = PLACEHOLDER.containsMatchIn(segment)
+
+    /**
+     * 佔位內的原始碼 → 變數名稱（給 HTTP Client / OpenAPI 用）：
+     *   `os.Getenv("API_PREFIX")` → `API_PREFIX`（有字串常值時用它，通常是設定鍵）
+     *   `cfg.Prefix`              → `cfg_Prefix`
+     */
+    fun placeholderName(source: String): String {
+        val raw = STRING_LITERAL.find(source)?.groupValues?.get(1) ?: source
+        return variableName(raw).ifEmpty { "prefix" }
+    }
+
+    /** HTTP Client 變數名稱只能用英數與底線：`X-Request-ID` → `X_Request_ID`。 */
+    fun variableName(name: String): String = name.replace(NON_WORD, "_").trim('_')
+
+    /**
+     * 把路徑段中的每個佔位換成 [replacement] 的結果，前後的文字保留：
+     *   `v{apiVersion}` → `v` + replacement("apiVersion")
+     */
+    fun replacePlaceholders(segment: String, replacement: (name: String) -> String): String =
+        PLACEHOLDER.replace(segment) { replacement(placeholderName(it.groupValues[1])) }
+
+    /** 把路徑段拆成「文字 / 佔位變數名」的片段，例如 `v{apiVersion}` → [Text("v"), Name("apiVersion")]。 */
+    fun splitPlaceholders(segment: String): List<Part> {
+        val parts = ArrayList<Part>()
+        var last = 0
+        for (m in PLACEHOLDER.findAll(segment)) {
+            if (m.range.first > last) parts += Part.Text(segment.substring(last, m.range.first))
+            parts += Part.Name(placeholderName(m.groupValues[1]))
+            last = m.range.last + 1
+        }
+        if (last < segment.length) parts += Part.Text(segment.substring(last))
+        return parts
+    }
+
+    sealed interface Part {
+        data class Text(val text: String) : Part
+        data class Name(val name: String) : Part
+    }
 }
