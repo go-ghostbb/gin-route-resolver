@@ -63,7 +63,7 @@ object GinHttpGenerator {
                 securities = securities,
             )
         }.filterNotNull()
-        return GinHttpRequestBuilder.render(specs)
+        return GinHttpRequestBuilder.render(specs, HttpEnvironmentVariables.names(project))
     }
 
     private fun openScratch(project: Project, routes: List<GinRoute>, text: String) {

@@ -13,6 +13,8 @@ class GinHttpRequestBuilderTest {
         val post = GinHttpRequestBuilder.build("POST", "/api/users", base, null, doc = SwagDoc())
         assertEquals(
             """
+            @id = 1
+
             ### GET /api/users/:id
             # @name GetUser
             GET http://localhost:8080/api/users/{{id}}
@@ -53,6 +55,10 @@ class GinHttpRequestBuilderTest {
         )
         assertEquals(
             """
+            @orgId = 1
+            @dryRun = true
+            @ApiKeyAuth = changeme
+
             ### 建立使用者
             # orgId (path, required): 組織 ID
             # dryRun (query): 只驗證
@@ -116,5 +122,56 @@ class GinHttpRequestBuilderTest {
     fun commentsDoNotContainAtSigns() {
         val spec = HttpRequestSpec("t", "n", "GET", "http://x/", comments = listOf("mail me@x.com", "a\nb"))
         assertEquals("### t\n# mail me＠x.com\n# a b\n# @name n\nGET http://x/\n", GinHttpRequestBuilder.render(listOf(spec)))
+    }
+
+    /** 推導不出來的前綴變成具名變數，但不給預設值（空值會變成 //unknown），讓 HTTP Client 提醒使用者填。 */
+    @Test
+    fun unknownPrefixBecomesAnUndeclaredVariable() {
+        val r = GinHttpRequestBuilder.build("GET", "/{os.Getenv(\"API_PREFIX\")}/unknown", base, null, doc = null)
+        assertEquals("http://localhost:8080/{{API_PREFIX}}/unknown", r.url)
+        assertEquals(emptyMap<String, String>(), r.variables)
+        // 混合段保留文字
+        val mixed = GinHttpRequestBuilder.build("GET", "/v{apiVersion}/users", base, null, doc = null)
+        assertEquals("http://localhost:8080/v{{apiVersion}}/users", mixed.url)
+    }
+
+    /** 環境檔已定義的變數不在檔案內宣告，否則會蓋掉環境檔的值。 */
+    @Test
+    fun variablesDefinedInEnvironmentFilesAreNotDeclared() {
+        val doc = SwagDoc.parse(listOf("// @Security ApiKeyAuth"))
+        val r = GinHttpRequestBuilder.build("GET", "/users/:id", base, null, doc, securities = mapOf("ApiKeyAuth" to SwagSecurity("ApiKeyAuth", "apikey", headerName = "X-API-Key")))
+        val text = GinHttpRequestBuilder.render(listOf(r), environmentVariables = setOf("ApiKeyAuth"))
+        assertEquals(true, text.startsWith("@id = 1\n\n"))
+        assertEquals(false, text.contains("@ApiKeyAuth"))
+        assertEquals(true, text.contains("X-API-Key: {{ApiKeyAuth}}"))
+    }
+
+    /** 同名變數預設值不同時，第一個宣告，其他請求直接寫值。 */
+    @Test
+    fun conflictingDefaultsAreInlined() {
+        fun route(path: String, example: String) = GinHttpRequestBuilder.build(
+            "GET", path, base, null, SwagDoc.parse(listOf("// @Param id path string true \"\" example($example)")),
+        )
+        val text = GinHttpRequestBuilder.render(listOf(route("/a/:id", "abc"), route("/b/:id", "42")))
+        assertEquals(true, text.startsWith("@id = abc\n\n"))
+        assertEquals(true, text.contains("GET http://localhost:8080/a/{{id}}"))
+        assertEquals(true, text.contains("GET http://localhost:8080/b/42"))
+    }
+
+    /** 含 - 的參數名稱換成底線，`@X-Request-ID` 無法解析。 */
+    @Test
+    fun variableNamesAreSanitized() {
+        val doc = SwagDoc.parse(listOf("// @Param X-Request-ID header string false \"trace\""))
+        val text = GinHttpRequestBuilder.render(listOf(GinHttpRequestBuilder.build("GET", "/x", base, null, doc)))
+        assertEquals(true, text.contains("@X_Request_ID = \n"))
+        assertEquals(true, text.contains("X-Request-ID: {{X_Request_ID}}"))
+    }
+
+    @Test
+    fun parsesEnvironmentFiles() {
+        assertEquals(
+            setOf("ApiKeyAuth", "host", "id"),
+            HttpEnvironmentVariables.parse("""{"dev": {"ApiKeyAuth": "t", "host": "h"}, "${'$'}shared": {"id": 1}}"""),
+        )
     }
 }

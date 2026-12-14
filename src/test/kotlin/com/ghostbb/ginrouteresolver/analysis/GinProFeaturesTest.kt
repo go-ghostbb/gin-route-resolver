@@ -115,6 +115,9 @@ class GinProFeaturesTest : GinFixtureTestCase() {
         val text = GinHttpGenerator.buildText(project, routes, "http://localhost:8080")
         assertEquals(
             """
+            @orgId = 1
+            @ApiKeyAuth = changeme
+
             ### GET /api/v1/health
             # @name health
             GET http://localhost:8080/api/v1/health
